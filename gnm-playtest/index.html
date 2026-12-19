@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>啵啵舒壓館 GNM 試玩版（3 工具試作）</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23FF7453'/></svg>">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#281A14;
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#FFF7EC;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  #gl{position:fixed;inset:0;display:block}
+  /* top progress: opaque solid (locked regression item) */
+  #topbar{position:fixed;top:0;left:0;right:0;background:#281A14;z-index:10;
+    padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;border-bottom:2px solid #D9B77E}
+  #toprow{display:flex;align-items:center;gap:8px;font-size:14px}
+  #badge{background:#FF7453;color:#281A14;font-weight:700;border-radius:6px;padding:2px 7px;font-size:12px}
+  #facename{font-weight:700;font-size:16px}
+  #facetag{color:#D9B77E;font-size:12px}
+  .spacer{flex:1}
+  #coins{font-weight:700;color:#D9B77E}
+  #fps{color:#b9a48f;font-size:11px}
+  #progwrap{margin-top:7px;height:12px;background:#4a3428;border-radius:6px;overflow:hidden}
+  #progfill{height:100%;width:0%;background:#FF7453;border-radius:6px;transition:width .25s}
+  #progtext{font-size:12px;color:#e8d9c8;margin-top:3px}
+  /* bottom nav: opaque */
+  #bottom{position:fixed;left:0;right:0;bottom:0;background:#281A14;z-index:10;
+    padding:6px 10px calc(env(safe-area-inset-bottom,0px) + 8px);border-top:2px solid #D9B77E}
+  #faces{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+  #faces::-webkit-scrollbar{display:none}
+  .facechip{flex:0 0 auto;background:#3d281c;color:#FFF7EC;border:1px solid #6b4a35;
+    border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+  .facechip.on{background:#FF7453;color:#281A14;font-weight:700;border-color:#FF7453}
+  #toolrow{display:flex;align-items:stretch;gap:8px}
+  #tray{flex:0 0 74px;background:#FFF7EC;border-radius:12px;color:#281A14;text-align:center;
+    padding:4px 2px 3px;position:relative;overflow:hidden}
+  #traypile{height:30px;position:relative}
+  .pile-dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#8a6a4a;
+    box-shadow:inset -1px -1px 2px rgba(0,0,0,.35)}
+  #traylabel{font-size:11px;font-weight:700}
+  .tool{flex:1;background:#3d281c;border:2px solid #6b4a35;border-radius:12px;color:#FFF7EC;
+    padding:5px 2px 4px;font-size:13px;cursor:pointer;text-align:center}
+  .tool svg{display:block;margin:0 auto 2px}
+  .tool.on{border-color:#FF7453;background:#553322;font-weight:700}
+  .tool small{display:block;color:#D9B77E;font-size:10px;font-weight:400}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);z-index:9;background:rgba(40,26,20,.78);
+    border:1px solid rgba(217,183,126,.55);border-radius:999px;padding:6px 14px;font-size:13px;
+    white-space:nowrap;pointer-events:none}
+  #toolcursor{position:fixed;z-index:8;pointer-events:none;display:none;transform:translate(-50%,-100%)}
+  #ring{position:fixed;z-index:8;pointer-events:none;display:none;width:54px;height:54px;
+    transform:translate(-50%,-50%);border-radius:50%}
+  #fx{position:fixed;inset:0;z-index:7;pointer-events:none}
+  #toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:11;display:none;
+    background:#FF7453;color:#281A14;font-weight:700;border-radius:12px;padding:10px 18px;font-size:16px}
+  #loading{position:fixed;inset:0;z-index:20;background:#281A14;display:flex;align-items:center;
+    justify-content:center;font-size:16px;color:#FFF7EC;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="fx"></canvas>
+<div id="topbar">
+  <div id="toprow"><span id="badge">GNM 試玩版</span><span id="facename">載入中</span>
+    <span id="facetag"></span><span class="spacer"></span><span id="fps"></span>
+    <span id="coins">金幣 0</span></div>
+  <div id="progwrap"><div id="progfill"></div></div>
+  <div id="progtext">清臉進度 0%</div>
+</div>
+<div id="hint">長按鼻子上的粉刺，慢慢擠出來</div>
+<div id="ring"></div>
+<div id="toolcursor"></div>
+<div id="toast"></div>
+<div id="bottom">
+  <div id="faces"></div>
+  <div id="toolrow">
+    <div id="tray"><div id="traypile"></div><div id="traylabel">收集盤 0</div></div>
+    <button class="tool on" data-tool="stick"></button>
+    <button class="tool" data-tool="vacuum"></button>
+    <button class="tool" data-tool="tweezers"></button>
+  </div>
+</div>
+<div id="loading">GNM 試玩版載入中…<br><small>3 工具試作版，非正式版；真機效能未驗證</small></div>
+
+<script src="assets/three.min.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const TOOL_OFFSET=80; // locked default: tool drawn 80px above touch point
+const TOOLS={
+  stick:{name:"粉刺棒",sub:"長按壓擠",svg:'<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="10" r="6" fill="none" stroke="#D9B77E" stroke-width="3"/><rect x="15.5" y="15" width="3" height="15" rx="1.5" fill="#D9B77E"/></svg>'},
+  vacuum:{name:"吸引器",sub:"長按吸起",svg:'<svg width="34" height="34" viewBox="0 0 34 34"><path d="M11 30 L14 12 h6 L23 30 Z" fill="rgba(190,225,235,.45)" stroke="#bfe3eb" stroke-width="2"/><rect x="13" y="3" width="8" height="9" rx="2" fill="#D9B77E"/><circle cx="17" cy="24" r="2" fill="#8a6a4a"/><circle cx="15.5" cy="18" r="1.5" fill="#8a6a4a"/></svg>'},
+  tweezers:{name:"鑷子",sub:"按住往上拔",svg:'<svg width="34" height="34" viewBox="0 0 34 34"><path d="M13 3 L16.5 30" stroke="#cfd6da" stroke-width="3" stroke-linecap="round"/><path d="M21 3 L17.5 30" stroke="#9fb0b8" stroke-width="3" stroke-linecap="round"/></svg>'}
+};
+document.querySelectorAll(".tool").forEach(b=>{
+  const t=TOOLS[b.dataset.tool];
+  b.innerHTML=t.svg+t.name+"<small>"+t.sub+"</small>";
+  b.onclick=()=>setTool(b.dataset.tool);
+});
+
+// ---------- save ----------
+const SAVE_KEY="gnm-playtest-save-v1";
+let save={coins:0,face:0,tool:"stick",cleared:{},tray:0};
+try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&s.cleared)save=Object.assign(save,s);}catch(e){}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
+
+// ---------- three setup ----------
+const canvas=$("#gl"), fx=$("#fx"), fctx=fx.getContext("2d");
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x2e1f18);
+const camera=new THREE.PerspectiveCamera(38,1,0.01,10);
+let camDist=0.67, yaw=0, pitch=0.02;
+const CENTER=new THREE.Vector3(0,0.256,0.01);
+function layout(){
+  const w=innerWidth,h=innerHeight;
+  renderer.setSize(w,h); fx.width=w*devicePixelRatio; fx.height=h*devicePixelRatio;
+  fx.style.width=w+"px"; fx.style.height=h+"px";
+  camera.aspect=w/h; camera.updateProjectionMatrix();
+  $("#hint").style.bottom=($("#bottom").offsetHeight+14)+"px";
+}
+addEventListener("resize",layout);
+scene.add(new THREE.AmbientLight(0xfff2e0,0.85));
+const key=new THREE.DirectionalLight(0xffe8d0,1.6); key.position.set(0.4,0.7,0.9); scene.add(key);
+const fill=new THREE.DirectionalLight(0xdfe8ff,0.45); fill.position.set(-0.6,0.1,0.7); scene.add(fill);
+
+const headGroup=new THREE.Group(); scene.add(headGroup);
+let skinMesh=null, browLines=null, hairCap=null, hairLines=null;
+let plugMesh=null, pitMesh=null;
+let manifest=null, binBuf=null;
+const textures={};
+
+function sliceArr(spec){
+  const T={float32:Float32Array,uint32:Uint32Array,uint8:Uint8Array}[spec.type];
+  return new T(binBuf.slice(spec.off,spec.off+spec.len*T.BYTES_PER_ELEMENT));
+}
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+// ---------- state ----------
+let faceIdx=0, tool=save.tool||"stick";
+let basePos=null, curPos=null, morphFrom=null, morphT=1;
+let baseNormal=null, curNormal=null, morphNormalFrom=null;
+let pimples=[]; // {pos:Vector3,normal:Vector3,type,r,progress,cleared,idx}
+let press=null; // {p, x,y, startY, pointerId}
+let rotateDrag=null;
+let deform=null; // {indices, center, amount}
+let trayCount=save.tray||0;
+const flyers=[];
+
+const skinMat=new THREE.ShaderMaterial({
+  uniforms:{map:{value:null}},
+  vertexShader:`
+    attribute float cls; varying float vCls; varying vec2 vUv; varying vec3 vN; varying vec3 vWp;
+    void main(){vCls=cls;vUv=uv;vN=normalize(mat3(modelMatrix)*normal);
+      vec4 wp=modelMatrix*vec4(position,1.0);vWp=wp.xyz;
+      gl_Position=projectionMatrix*viewMatrix*wp;}`,
+  fragmentShader:`
+    uniform sampler2D map; varying float vCls; varying vec2 vUv; varying vec3 vN; varying vec3 vWp;
+    void main(){
+      vec3 alb;
+      if(vCls<0.5){ alb=texture2D(map,vUv).rgb; }
+      else if(vCls<1.5){ alb=vec3(0.96,0.95,0.93); }
+      else if(vCls<2.5){ alb=vec3(0.23,0.13,0.08); }
+      else if(vCls<3.5){ alb=vec3(0.02,0.02,0.02); }
+      else if(vCls<4.5){ alb=mix(texture2D(map,vUv).rgb,vec3(0.55,0.24,0.20),0.55); }
+      else if(vCls<5.5){ alb=vec3(0.16,0.12,0.10); } // mouth interior in shadow
+      else if(vCls<6.5){ alb=vec3(0.30,0.15,0.15); }
+      else { alb=texture2D(map,vec2(0.5,0.78)).rgb; }
+      vec3 N=normalize(vN);
+      vec3 L1=normalize(vec3(0.35,0.55,0.75));
+      vec3 L2=normalize(vec3(-0.6,0.1,0.7));
+      float d1=max(dot(N,L1),0.0), d2=max(dot(N,L2),0.0);
+      vec3 V=normalize(cameraPosition-vWp);
+      float spec=pow(max(dot(reflect(-L1,N),V),0.0),42.0)*0.16;
+      vec3 col=alb*(0.46+0.62*d1+0.20*d2)+spec;
+      gl_FragColor=vec4(col,1.0);
+    }`
+});
+
+async function loadAssets(){
+  manifest=await (await fetch("assets/faces.json")).json();
+  { let b64=""; for(let i=0;i<8;i++) b64+=await (await fetch("assets/faces-"+i+".b64.txt")).text();
+    const bin=atob(b64); const u8=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i); binBuf=u8.buffer; }
+  const loader=new THREE.TextureLoader();
+  for(const k of ["uncle","young","strawberry","mid"]){
+    const tb=await (await fetch("assets/tex-"+k+".b64.txt")).text();
+    textures[k]=await loader.loadAsync("data:image/jpeg;base64,"+tb);
+    textures[k].colorSpace=THREE.SRGBColorSpace||textures[k].colorSpace;
+    textures[k].anisotropy=4;
+  }
+  buildHead();
+  buildFaceChips();
+  setFace(Math.min(save.face||0,5),true);
+  setTool(tool);
+  updateHUD(); layout();
+  $("#loading").style.display="none";
+}
+
+function buildHead(){
+  const geo=new THREE.BufferGeometry();
+  const nVerts=sliceArr(manifest.uv).length/2;
+  curPos=new Float32Array(nVerts*3); curNormal=new Float32Array(nVerts*3);
+  geo.setAttribute("position",new THREE.BufferAttribute(curPos,3));
+  geo.setAttribute("normal",new THREE.BufferAttribute(curNormal,3));
+  geo.setAttribute("uv",new THREE.BufferAttribute(sliceArr(manifest.uv).slice(),2));
+  const cls=sliceArr(manifest.cls); const clsF=new Float32Array(cls.length);
+  for(let i=0;i<cls.length;i++)clsF[i]=cls[i];
+  geo.setAttribute("cls",new THREE.BufferAttribute(clsF,1));
+  geo.setIndex(new THREE.BufferAttribute(sliceArr(manifest.indices).slice(),1));
+  skinMesh=new THREE.Mesh(geo,skinMat); headGroup.add(skinMesh);
+}
+
+function buildFaceChips(){
+  const wrap=$("#faces"); wrap.innerHTML="";
+  manifest.faces.forEach((f,i)=>{
+    const b=document.createElement("button"); b.className="facechip"; b.textContent=f.name;
+    b.onclick=()=>setFace(i); wrap.appendChild(b);
+  });
+}
+
+function lineObj(posArr,color,opacity){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.BufferAttribute(posArr.slice(),3));
+  const m=new THREE.LineBasicMaterial({color,transparent:true,opacity});
+  return new THREE.LineSegments(g,m);
+}
+
+function setFace(i,instant){
+  faceIdx=i; save.face=i; persist();
+  const f=manifest.faces[i];
+  document.querySelectorAll(".facechip").forEach((c,j)=>c.classList.toggle("on",j===i));
+  $("#facename").textContent=f.name; $("#facetag").textContent=f.tag;
+  skinMat.uniforms.map.value=textures[f.tex];
+  const target=sliceArr(f.pos);
+  morphFrom=curPos.slice(); morphNormalFrom=curNormal.slice();
+  basePos=target.slice(); morphT=instant?1:0;
+  { // compute target normals once (not per frame)
+    const tg=new THREE.BufferGeometry();
+    tg.setAttribute("position",new THREE.BufferAttribute(basePos.slice(),3));
+    tg.setIndex(skinMesh.geometry.index); tg.computeVertexNormals();
+    baseNormal=tg.attributes.normal.array.slice(); tg.dispose();
+  }
+  if(instant){curPos.set(basePos);curNormal.set(baseNormal);refreshNormals();}
+  // brow + hair swap
+  for(const o of [browLines,hairCap,hairLines]) if(o){headGroup.remove(o);o.geometry.dispose();}
+  const hc=new THREE.Color(f.hairCol[0]/255,f.hairCol[1]/255,f.hairCol[2]/255);
+  browLines=lineObj(sliceArr(f.brow),hc.clone().multiplyScalar(1.7),0.78);
+  hairLines=lineObj(sliceArr(f.hairSegs),hc.clone().multiplyScalar(1.6),0.9);
+  const capGeo=new THREE.BufferGeometry();
+  capGeo.setAttribute("position",new THREE.BufferAttribute(sliceArr(f.hairPos).slice(),3));
+  capGeo.setIndex(new THREE.BufferAttribute(sliceArr(f.hairCapIdx).slice(),1));
+  capGeo.computeVertexNormals();
+  hairCap=new THREE.Mesh(capGeo,new THREE.MeshLambertMaterial({color:hc.clone().multiplyScalar(0.55)}));
+  headGroup.add(hairCap); headGroup.add(hairLines); headGroup.add(browLines);
+  scatterPimples(f);
+  updateHUD();
+}
+
+function refreshNormals(){
+  skinMesh.geometry.attributes.position.needsUpdate=true;
+  skinMesh.geometry.attributes.normal.needsUpdate=true;
+}
+
+function scatterPimples(f){
+  const noseIdx=sliceArr(manifest.noseIdx);
+  const nor={getX:i=>baseNormal[i*3],getY:i=>baseNormal[i*3+1],getZ:i=>baseNormal[i*3+2]};
+  const r=rng(9000+faceIdx*137);
+  // weighted candidates: alae + tip dense (same weighting idea as stage2)
+  const cand=[];
+  for(const vi of noseIdx){
+    const x=basePos[vi*3],y=basePos[vi*3+1],z=basePos[vi*3+2];
+    const nz=nor?nor.getZ(vi):1;
+    if(nz<0.35)continue;
+    const w=0.4+2.2*Math.abs(x)/0.024+1.5*(z-0.115)/0.031;
+    cand.push({vi,w:Math.max(0.05,w)});
+  }
+  const totalW=cand.reduce((s,c)=>s+c.w,0);
+  const clearedSet=new Set((save.cleared[f.key]||[]));
+  pimples=[];
+  for(let i=0;i<f.pimples;i++){
+    let pick=r()*totalW, c=cand[0];
+    for(const cc of cand){pick-=cc.w;if(pick<=0){c=cc;break;}}
+    const vi=c.vi;
+    const n=new THREE.Vector3(nor.getX(vi),nor.getY(vi),nor.getZ(vi)).normalize();
+    const p=new THREE.Vector3(basePos[vi*3],basePos[vi*3+1],basePos[vi*3+2])
+      .addScaledVector(n,0.0009);
+    p.x+=(r()-0.5)*0.0024; p.y+=(r()-0.5)*0.0024;
+    const kind=r();
+    const type=kind<0.80?"black":(kind<0.95?"white":"red");
+    pimples.push({idx:i,pos:p,normal:n,type,
+      r:type==="black"?0.00055+r()*0.00035:0.0008+r()*0.0004,
+      progress:0,cleared:clearedSet.has(i)});
+  }
+  buildPlugMeshes();
+}
+
+const plugColors={black:new THREE.Color(0x3a2818),white:new THREE.Color(0xd8c39a),red:new THREE.Color(0xc65a44)};
+function buildPlugMeshes(){
+  for(const o of [plugMesh,pitMesh]) if(o){headGroup.remove(o);o.geometry.dispose();}
+  const n=pimples.length;
+  plugMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,10,8),
+    new THREE.MeshLambertMaterial({}),n);
+  pitMesh=new THREE.InstancedMesh(new THREE.CircleGeometry(1,12),
+    new THREE.MeshBasicMaterial({color:0x4a2e20}),n);
+  pimples.forEach((p,i)=>plugMesh.setColorAt(i,plugColors[p.type]));
+  headGroup.add(plugMesh); headGroup.add(pitMesh);
+  pimples.forEach((p,i)=>updatePlug(i));
+  plugMesh.instanceMatrix.needsUpdate=true;
+  if(plugMesh.instanceColor)plugMesh.instanceColor.needsUpdate=true;
+  pitMesh.instanceMatrix.needsUpdate=true;
+}
+const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_s=new THREE.Vector3(),
+      _up=new THREE.Vector3(0,1,0),_z=new THREE.Vector3(0,0,1),_v=new THREE.Vector3();
+function updatePlug(i){
+  const p=pimples[i];
+  _q.setFromUnitVectors(_up,p.normal);
+  if(p.cleared){_s.set(0,0,0);_m.compose(p.pos,_q,_s);}
+  else{
+    const stretch=1+p.progress*3.4;
+    _v.copy(p.pos).addScaledVector(p.normal,p.progress*0.0042);
+    _s.set(p.r,p.r*stretch,p.r);
+    _m.compose(_v,_q,_s);
+  }
+  plugMesh.setMatrixAt(i,_m);
+  _q.setFromUnitVectors(_z,p.normal);
+  const pr=p.cleared?p.r*1.25:0;
+  _v.copy(p.pos).addScaledVector(p.normal,-0.0004);
+  _s.set(pr,pr,pr); _m.compose(_v,_q,_s);
+  pitMesh.setMatrixAt(i,_m);
+  plugMesh.instanceMatrix.needsUpdate=true;
+  pitMesh.instanceMatrix.needsUpdate=true;
+}
+
+function setTool(t){
+  tool=t; save.tool=t; persist();
+  document.querySelectorAll(".tool").forEach(b=>b.classList.toggle("on",b.dataset.tool===t));
+  $("#hint").textContent={stick:"粉刺棒：長按粉刺，慢慢壓出來",
+    vacuum:"吸引器：長按吸起，周圍也會鬆動",
+    tweezers:"鑷子：按住粉刺，往上拖拔出來"}[t];
+}
+
+function clearedCount(){return pimples.filter(p=>p.cleared).length;}
+function updateHUD(){
+  const c=clearedCount(),n=pimples.length||1,pct=Math.round(c/n*100);
+  $("#progfill").style.width=pct+"%";
+  $("#progtext").textContent=`清臉進度 ${pct}%（${c}/${n} 顆）`;
+  $("#coins").textContent="金幣 "+save.coins;
+  $("#traylabel").textContent="收集盤 "+trayCount;
+  const pile=$("#traypile"); pile.innerHTML="";
+  const dots=Math.min(trayCount,42), r=rng(42);
+  for(let i=0;i<dots;i++){
+    const d=document.createElement("div"); d.className="pile-dot";
+    const layer=Math.floor(i/14);
+    d.style.left=(6+r()*56)+"px"; d.style.bottom=(layer*6+r()*3)+"px";
+    d.style.background=["#8a6a4a","#6e5138","#a3805c"][i%3];
+    pile.appendChild(d);
+  }
+}
+let toastTimer=0;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.style.display="block";
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display="none",1800);}
+
+// ---------- audio (synth, no assets) ----------
+let AC=null;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}return AC;}
+function popSound(){
+  const ac=audio(); if(!ac)return;
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type="sine"; o.frequency.setValueAtTime(520,ac.currentTime);
+  o.frequency.exponentialRampToValueAtTime(140,ac.currentTime+0.12);
+  g.gain.setValueAtTime(0.25,ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.14);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+0.15);
+}
+
+// ---------- interaction ----------
+function project(v3){
+  _v.copy(v3).applyMatrix4(headGroup.matrixWorld).project(camera);
+  return {x:(_v.x*0.5+0.5)*innerWidth,y:(-_v.y*0.5+0.5)*innerHeight,behind:_v.z>1};
+}
+function nearestPimple(x,y,maxDist){
+  let best=null,bd=maxDist;
+  for(const p of pimples){
+    if(p.cleared)continue;
+    const s=project(p.pos); if(s.behind)continue;
+    const d=Math.hypot(s.x-x,s.y-y);
+    if(d<bd){bd=d;best=p;}
+  }
+  return best;
+}
+function startDeform(p){
+  const idx=[]; const R=0.021;
+  for(let i=0;i<curPos.length/3;i++){
+    const dx=basePos[i*3]-p.pos.x,dy=basePos[i*3+1]-p.pos.y,dz=basePos[i*3+2]-p.pos.z;
+    const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+    if(d<R)idx.push({i,w:Math.cos(d/R*Math.PI/2)**2});
+  }
+  deform={indices:idx,normal:p.normal.clone(),amount:0};
+}
+function applyDeform(amount){
+  if(!deform)return;
+  deform.amount=amount;
+  for(const {i,w} of deform.indices){
+    curPos[i*3]  =basePos[i*3]  +deform.normal.x*amount*w;
+    curPos[i*3+1]=basePos[i*3+1]+deform.normal.y*amount*w;
+    curPos[i*3+2]=basePos[i*3+2]+deform.normal.z*amount*w;
+  }
+  skinMesh.geometry.attributes.position.needsUpdate=true;
+}
+function endDeform(){ if(deform){applyDeform(0);deform=null;} }
+
+function showToolCursor(x,y){
+  const el=$("#toolcursor");
+  el.innerHTML=TOOLS[tool].svg.replace('width="34" height="34"','width="64" height="64"');
+  el.style.display="block";
+  el.style.left=x+"px"; el.style.top=(y-TOOL_OFFSET+34)+"px";
+}
+function showRing(p){
+  const s=project(p.pos),el=$("#ring");
+  el.style.display="block"; el.style.left=s.x+"px"; el.style.top=s.y+"px";
+  const deg=Math.round(p.progress*360);
+  el.style.background=`conic-gradient(rgba(255,116,83,.9) ${deg}deg, rgba(255,247,236,.18) ${deg}deg)`;
+  el.style.webkitMask="radial-gradient(circle, transparent 58%, #000 60%)";
+  el.style.mask="radial-gradient(circle, transparent 58%, #000 60%)";
+}
+function hidePressUI(){$("#toolcursor").style.display="none";$("#ring").style.display="none";}
+
+function clearPimple(p){
+  p.cleared=true; p.progress=0;
+  const f=manifest.faces[faceIdx];
+  save.cleared[f.key]=save.cleared[f.key]||[];
+  if(!save.cleared[f.key].includes(p.idx))save.cleared[f.key].push(p.idx);
+  save.coins+=2; trayCount++; save.tray=trayCount; persist();
+  updatePlug(p.idx); popSound();
+  const s=project(p.pos), tray=$("#tray").getBoundingClientRect();
+  flyers.push({x:s.x,y:s.y,tx:tray.left+tray.width/2,ty:tray.top+16,t:0});
+  updateHUD();
+  if(clearedCount()===pimples.length){
+    save.coins+=100; persist(); updateHUD();
+    toast("整張臉清乾淨了！獎勵 100 金幣");
+  }
+}
+
+canvas.addEventListener("pointerdown",e=>{
+  audio();
+  const p=nearestPimple(e.clientX,e.clientY,46);
+  if(p){
+    press={p,x:e.clientX,y:e.clientY,startY:e.clientY,id:e.pointerId,t0:performance.now(),base:p.progress};
+    startDeform(p); showToolCursor(e.clientX,e.clientY); showRing(p);
+  }else{
+    rotateDrag={x:e.clientX,y:e.clientY,id:e.pointerId};
+  }
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove",e=>{
+  if(press&&e.pointerId===press.id){
+    press.x=e.clientX; press.y=e.clientY;
+    showToolCursor(e.clientX,e.clientY);
+    if(tool==="tweezers"){
+      const dy=press.startY-e.clientY; // drag up
+      press.p.progress=Math.max(0,Math.min(1,dy/130));
+      updatePlug(press.p.idx); showRing(press.p);
+      if(press.p.progress>=1){const p=press.p;releasePress(true);clearPimple(p);}
+    }
+  }else if(rotateDrag&&e.pointerId===rotateDrag.id){
+    yaw=Math.max(-0.55,Math.min(0.55,yaw+(e.clientX-rotateDrag.x)*0.005));
+    pitch=Math.max(-0.35,Math.min(0.45,pitch+(e.clientY-rotateDrag.y)*0.004));
+    rotateDrag.x=e.clientX; rotateDrag.y=e.clientY;
+  }
+});
+function releasePress(silent){
+  if(!press)return;
+  const p=press.p;
+  if(!p.cleared&&!silent){
+    // release mid-extraction: slight sink-back only, progress mostly retained
+    p.progress=tool==="tweezers"?p.progress*0.7:Math.max(0,p.progress*0.92-0.02);
+    updatePlug(p.idx);
+  }
+  press=null; endDeform(); hidePressUI();
+}
+canvas.addEventListener("pointerup",()=>{releasePress(false);rotateDrag=null;});
+canvas.addEventListener("pointercancel",()=>{releasePress(false);rotateDrag=null;});
+canvas.addEventListener("wheel",e=>{
+  e.preventDefault();
+  camDist=Math.max(0.34,Math.min(0.85,camDist+e.deltaY*0.0004));
+},{passive:false});
+let pinchD=0;
+canvas.addEventListener("touchmove",e=>{
+  if(e.touches.length===2){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
+                       e.touches[0].clientY-e.touches[1].clientY);
+    if(pinchD)camDist=Math.max(0.34,Math.min(0.85,camDist-(d-pinchD)*0.0012));
+    pinchD=d;
+  }
+},{passive:true});
+canvas.addEventListener("touchend",()=>pinchD=0);
+
+// ---------- main loop ----------
+let lastT=performance.now(), fpsN=0, fpsT=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.1,(now-lastT)/1000); lastT=now;
+  fpsN++; fpsT+=dt;
+  if(fpsT>=0.5){$("#fps").textContent=Math.round(fpsN/fpsT)+" fps";fpsN=0;fpsT=0;}
+  // face morph
+  if(morphT<1){
+    morphT=Math.min(1,morphT+dt/0.55);
+    const e=1-Math.pow(1-morphT,3);
+    for(let i=0;i<curPos.length;i++){
+      curPos[i]=morphFrom[i]+(basePos[i]-morphFrom[i])*e;
+      curNormal[i]=morphNormalFrom[i]+(baseNormal[i]-morphNormalFrom[i])*e;
+    }
+    refreshNormals();
+  }
+  // hold mechanics: three tools, three physics
+  if(press&&!press.p.cleared){
+    const p=press.p;
+    const held=(now-press.t0)/1000;
+    if(tool==="stick"){
+      p.progress=press.base+held/1.5;
+      applyDeform(-0.0045*Math.sin(Math.min(1,p.progress)*Math.PI*0.85)); // skin dents in
+    }else if(tool==="vacuum"){
+      p.progress=press.base+held/2.0;
+      applyDeform(0.005*Math.sin(Math.min(1,p.progress)*Math.PI*0.85)); // skin tents up
+      for(const q of pimples){ // suction loosens neighbours
+        if(q!==p&&!q.cleared&&q.pos.distanceTo(p.pos)<0.018){
+          q.progress=Math.min(0.85,q.progress+dt/7); updatePlug(q.idx);
+        }
+      }
+    }else{ // tweezers: stretch handled by drag; slight tent
+      applyDeform(0.002*p.progress);
+    }
+    updatePlug(p.idx); showRing(p);
+    if(p.progress>=1){releasePress(true);clearPimple(p);}
+  }
+  // camera
+  headGroup.rotation.y=yaw; headGroup.rotation.x=pitch;
+  camera.position.set(0,CENTER.y+0.012,CENTER.z+camDist);
+  camera.lookAt(CENTER.x,CENTER.y,CENTER.z);
+  renderer.render(scene,camera);
+  // flyers to tray
+  const dpr=devicePixelRatio||1;
+  fctx.clearRect(0,0,fx.width,fx.height);
+  for(let i=flyers.length-1;i>=0;i--){
+    const f=flyers[i]; f.t+=dt/0.55;
+    if(f.t>=1){flyers.splice(i,1);continue;}
+    const e=f.t*f.t*(3-2*f.t);
+    const x=(f.x+(f.tx-f.x)*e)*dpr, y=(f.y+(f.ty-f.y)*e-Math.sin(e*Math.PI)*60)*dpr;
+    fctx.beginPath(); fctx.arc(x,y,5*dpr,0,7);
+    fctx.fillStyle="#a3805c"; fctx.fill();
+    fctx.strokeStyle="rgba(40,26,20,.5)"; fctx.stroke();
+  }
+}
+requestAnimationFrame(frame);
+layout();
+loadAssets().catch(err=>{
+  $("#loading").innerHTML="載入失敗："+err.message+"<br><small>請用本機伺服器開啟（python3 -m http.server）</small>";
+});
+
+// test hooks (playtest verification only)
+window.__game={
+  state:()=>({face:faceIdx,tool,coins:save.coins,tray:trayCount,
+    cleared:clearedCount(),total:pimples.length,
+    progress:pimples.length?clearedCount()/pimples.length:0}),
+  setFace,setTool,
+  nearest:()=>{ // uncleared pimple closest to screen centre
+    let best=null,bd=1e9;
+    for(const p of pimples){if(p.cleared)continue;const s=project(p.pos);
+      const d=Math.hypot(s.x-innerWidth/2,s.y-innerHeight/2);
+      if(d<bd){bd=d;best={idx:p.idx,x:s.x,y:s.y,progress:p.progress};}}
+    return best;
+  },
+  pimple:i=>{const p=pimples[i];const s=project(p.pos);
+    return {idx:p.idx,x:s.x,y:s.y,progress:p.progress,cleared:p.cleared};},
+  reset:()=>{localStorage.removeItem(SAVE_KEY);location.reload();}
+};
+</script>
+</body>
+</html>
