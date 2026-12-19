@@ -188,7 +188,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 
 <section class="panel">
 <h2><span class="step-no">6</span>文宣產生器：海報＋文案一次好</h2>
-<p class="hint">用上面填的店名、商品、賣點和價格，自動排一張 IG 海報圖，再用 4 種行銷框架寫貼文文案（PAS 痛點／AIDA 廣告／前後對比／真人分享），加前 3 秒鉤子句和標題候選。全部在你的瀏覽器本機產生，不上傳資料。試做海報固定帶浮水印，正式版 NT$1,500 交付去浮水印海報＋影片＋文案。</p>
+<p class="hint">用上面填的店名、商品、賣點和價格，自動排一張 IG 海報圖，再用 4 種行銷框架寫貼文文案（PAS 痛點／AIDA 廣告／前後對比／真人分享），加前 3 秒鉤子句、標題候選、廣告短文案 3 組和發布前七遍檢查（不編造數字與評價）。全部在你的瀏覽器本機產生，不上傳資料。試做海報固定帶浮水印，正式版 NT$1,500 交付去浮水印海報＋影片＋文案。</p>
 <canvas id="poster" width="1080" height="1350"></canvas>
 <p class="hook-label">海報大標用哪種框架鉤子？</p>
 <div class="chips" id="posterHooks">
@@ -216,6 +216,10 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 <button class="btn btn-ghost" data-copy="copyBab" type="button">複製這篇</button></div>
 <div class="copy-card"><h3>真人分享版</h3><p class="use">去 AI 味、講具體細節。適合 IG／Threads 日常貼文。</p><pre id="copyHuman"></pre>
 <button class="btn btn-ghost" data-copy="copyHuman" type="button">複製這篇</button></div>
+<div class="copy-card"><h3>廣告短文案（3 組）</h3><p class="use">痛點／好處／優惠三種角度，標題＋內文＋行動。適合投廣告或限動。</p><pre id="copyAds"></pre>
+<button class="btn btn-ghost" data-copy="copyAds" type="button">複製這組</button></div>
+<div class="copy-card"><h3>發布前檢查（七遍）</h3><p class="use">清楚、語氣、好處、證據、具體、情緒、降低風險，逐項過一遍再發。</p><pre id="copyCheck"></pre>
+<button class="btn btn-ghost" data-copy="copyCheck" type="button">複製檢查表</button></div>
 </div>
 </section>
 
@@ -826,7 +830,15 @@ document.body.removeChild(ta);
    真人分享版規則參考 0xMulight/human-social-copy（MIT License，
    Copyright (c) 2026 0xMulight）：去 AI 味、去套話、保留具體資訊。
    以下文案已改寫成台灣小店版，本機規則產生、非 AI 即時生成，
-   未抄襲原專案範例文案；違規誇大詞自動避開。 */
+   未抄襲原專案範例文案；違規誇大詞自動避開。
+   另導入 sickn33/agentic-awesome-skills（原創內容 MIT License /
+   CC BY 4.0，Copyright (c) 2026 Antigravity User；第三方技能依各自
+   授權）的文宣規則，改寫成台灣小店版、未整包複製：
+   copywriting（清楚勝聰明、好處先於功能、具體勝口號、不編造
+   數字/評價/保證、一段一重點）、copy-editing（七遍檢查）、
+   ad-creative（標題＋內文＋行動的角度變化）、marketing-psychology
+   （只用真實優惠與證據，不假造稀缺與社會證明）、
+   creative-psychology-hooks（鉤子標示觸發機制）。 */
 var posterHookMode = "original";
 function sanitizeCopy(t){
   return String(t)
@@ -893,6 +905,31 @@ function copyTexts(d){
   };
   Object.keys(out).forEach(function(k){ out[k] = sanitizeCopy(out[k]); });
   return out;
+}
+function adVariants(d){
+  var pts = d.points.map(cleanPoint);
+  var price = d.price ? d.price : "價格到店看";
+  var cta = d.cta ? d.cta : "到店直接問";
+  return sanitizeCopy([
+    "【痛點角度】\n標題：怕" + d.product + "踩雷？先看做法\n內文：" + pts[0] + "，" + pts[1] + "。做法寫清楚，不用靠運氣。\n行動：" + cta,
+    "【好處角度】\n標題：" + d.hook + "\n內文：" + d.shop + "的" + d.product + "，" + pts[0] + "；也就是說，" + pts[2] + "。\n行動：" + cta,
+    "【優惠角度】\n標題：" + d.product + "｜" + price + "\n內文：" + pts[1] + "，" + pts[2] + "。先試一次，合口味再常來。\n行動：" + cta
+  ].join("\n\n"));
+}
+function copyChecklist(d){
+  var pts = d.points.map(cleanPoint);
+  var specific = pts.some(function(p){ return /[0-9０-９]/.test(p); });
+  function mark(ok){ return ok ? "✔" : "⚠"; }
+  return [
+    mark(d.shop && d.product) + " 清楚：店名和商品第一句就看得懂",
+    "✔ 語氣：像真人講話，沒有廣告套話",
+    mark(pts.length >= 3) + " 好處：每個賣點都回答「跟我有什麼關係」",
+    "✔ 證據：只用你填的內容，沒有編造評價、銷量和保證",
+    mark(specific) + " 具體：" + (specific ? "賣點有數字或具體做法" : "賣點加一個數字或做法會更有力（例：熬 6 小時）"),
+    "✔ 情緒：先講怕踩雷，再講解法",
+    mark(!!d.price) + " 價格：" + (d.price ? "優惠有寫清楚" : "還沒填價格／優惠，客人會猶豫"),
+    mark(!!d.cta) + " 行動：" + (d.cta ? "下一步明確：" + d.cta : "還沒填結尾行動（電話／IG／地址）")
+  ].join("\n");
 }
 function drawPoster(){
   var c = $("poster"), g = c.getContext("2d"), d = inputs(), th = state.theme;
@@ -982,6 +1019,8 @@ function refreshCopy(){
   $("copyAida").textContent = texts.aida;
   $("copyBab").textContent = texts.bab;
   $("copyHuman").textContent = texts.human;
+  $("copyAds").textContent = adVariants(d);
+  $("copyCheck").textContent = copyChecklist(d);
   drawPoster();
 }
 Array.prototype.forEach.call(document.querySelectorAll("[data-poster-hook]"), function(btn){
