@@ -291,15 +291,30 @@ else line += ch;
 if(line) lines.push(line);
 return lines.slice(0,4);
 }
-function easeOut(x){ return 1 - Math.pow(1-x,3);}
+/* Motion curves ported from cinetic kit (MIT License, Copyright (c) 2026 Leonxlnx):
+   ease.out cubic-bezier(0.16,1,0.3,1), ease.back cubic-bezier(0.34,1.36,0.64,1),
+   expoOut arrival, logMix zoom. Full license: https://github.com/Leonxlnx/cinetic */
+function bezier(a,b,c,d){ return function(t){
+  function X(u){ return 3*(1-u)*(1-u)*u*a + 3*(1-u)*u*u*c + u*u*u; }
+  function Y(u){ return 3*(1-u)*(1-u)*u*b + 3*(1-u)*u*u*d + u*u*u; }
+  var lo=0, hi=1, u=t;
+  for(var i=0;i<24;i++){ u=(lo+hi)/2; if(X(u)<t) lo=u; else hi=u; }
+  return Y(u);
+};}
+var easeOut = bezier(0.16,1,0.3,1);       // cinetic ease.out：快進、長尾收尾
+var easeBack = bezier(0.34,1.36,0.64,1);  // cinetic ease.back：落地微彈
+var easeInOut = bezier(0.87,0,0.13,1);    // cinetic ease.inOut：場景轉場
+function expoOut(t){ return t<=0?0: t>=1?1: (1-Math.exp(-6*t))/(1-Math.exp(-6)); }
+function logMix(p,from,to){ return from*Math.pow(to/from,p); } // 等比縮放，推近不忽快忽慢
 function clamp(x,a,b){ return Math.max(a, Math.min(b,x));}
 
-function drawBackground(scene, p){
+function drawBackground(scene, p, alpha){
+ctx.save(); if(alpha!==undefined) ctx.globalAlpha = alpha;
 var th = state.theme;
 var ready = state.photos.filter(function(ph){ return ph.img;});
 var photo = ready.length? ready[scene.photo % ready.length].img: null;
 if(photo){
-var zoom = 1.08 + 0.10 * p; // 緩慢推近
+var zoom = logMix(p, 1.08, 1.20); // cinetic logMix 等比推近
 var scale = Math.max(W/photo.width, H/photo.height) * zoom;
 var w = photo.width*scale, h = photo.height*scale;
 var dx = (W-w)/2 + (scene.photo%2? 1: -1) * 18 * p;
@@ -330,6 +345,7 @@ ctx.fillStyle = shade; ctx.fillRect(0,0,W,H);
 var top = ctx.createLinearGradient(0,0,0,H*0.2);
 top.addColorStop(0,"rgba(0,0,0,.45)"); top.addColorStop(1,"rgba(0,0,0,0)");
 ctx.fillStyle = top; ctx.fillRect(0,0,W,H*0.2);
+ctx.restore();
 }
 
 function drawFrame(t){
@@ -337,11 +353,20 @@ var d = inputs(), th = state.theme, list = scenes();
 var scene = list[list.length-1];
 for(var i=0;i<list.length;i++){ if(t >= list[i].t0 && t < list[i].t1){ scene = list[i]; break;}}
 var p = clamp((t - scene.t0) / (scene.t1 - scene.t0), 0, 1);
-var enter = easeOut(clamp(p/0.22, 0, 1));
+var enter = expoOut(clamp(p/0.22, 0, 1));
 var exit = scene.kind === "end"? 1: 1 - clamp((p-0.9)/0.1, 0, 1);
 
 ctx.clearRect(0,0,W,H);
-drawBackground(scene, p);
+// cinetic join：場景切換 0.4 秒交叉淡化，不硬切
+var joinP = clamp((t - scene.t0) / 0.4, 0, 1);
+var sceneIdx = list.indexOf(scene);
+if(sceneIdx > 0 && joinP < 1){
+  var prev = list[sceneIdx-1];
+  drawBackground(prev, 1, 1);
+  drawBackground(scene, p, easeInOut(joinP));
+} else {
+  drawBackground(scene, p, 1);
+}
 
 // 頂部店名牌
 ctx.globalAlpha = 0.95;
@@ -364,11 +389,25 @@ var lineH = scene.kind === "point"? 92: 112;
 var baseY = H - 300 - (lines.length-1)*lineH + rise;
 // 強調色底線
 ctx.fillStyle = th.a;
-rr(56, baseY - lineH*0.62, 14, lines.length*lineH - 18, 7); ctx.fill();
+var barGrow = easeOut(clamp((t - scene.t0 - 0.1) / 0.5, 0, 1));
+rr(56, baseY - lineH*0.62, 14, (lines.length*lineH - 18) * barGrow, 7); ctx.fill();
 ctx.font = bigFont; ctx.textAlign = "left"; ctx.textBaseline = "middle";
 ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
 ctx.fillStyle = "#fff";
-lines.forEach(function(ln, i){ ctx.fillText(ln, 92, baseY + i*lineH);});
+// cinetic Words：逐字 rise 進場，每字錯開 0.045 秒，expoOut 長尾收尾
+var sceneT = t - scene.t0;
+lines.forEach(function(ln, li){
+  var x = 92;
+  for(var ci=0; ci<ln.length; ci++){
+    var ch = ln[ci];
+    var cp = expoOut(clamp((sceneT - 0.06 - (li*8+ci)*0.045) / 0.45, 0, 1));
+    ctx.save();
+    ctx.globalAlpha = enter * exit * cp;
+    ctx.fillText(ch, x, baseY + li*lineH + (1-cp)*34);
+    ctx.restore();
+    x += ctx.measureText(ch).width;
+  }
+});
 ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 
 // 副標
@@ -383,7 +422,7 @@ ctx.restore();
 // 價格牌（非結尾場景也露出，勾住人）
 if(d.price && scene.kind!== "end"){
 ctx.save();
-var pop = 1 + 0.05*Math.sin(t*4);
+var pop = Math.max(0.001, easeBack(clamp((t - 1.1) / 0.6, 0, 1))) * (1 + 0.03*Math.sin(t*4)); // cinetic ease.back 彈跳落地
 ctx.translate(W-150, 190); ctx.rotate(-0.1); ctx.scale(pop,pop);
 ctx.fillStyle = th.b; ctx.beginPath(); ctx.arc(0,0,104,0,7); ctx.fill();
 ctx.fillStyle = "#1a1206"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
