@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>小店廣告影片產生器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+--bg:#eef0f4; --panel:#ffffff; --ink:#171a21; --muted:#5d6472; --line:#dde1e8;
+--accent:#ff5a3c; --accent-ink:#fff; --accent2:#ffb020; --good:#0e9f6e;
+--field:#f6f7f9; --shadow:0 18px 44px rgba(20,24,40,.14); --radius:18px;
+}
+@media (prefers-color-scheme:dark){
+:root{--bg:#101218;--panel:#1a1d27;--ink:#f2f3f7;--muted:#a7adbb;--line:#2b2f3d;
+--field:#222633;--shadow:0 18px 44px rgba(0,0,0,.45);}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
+padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+.hero{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin:6px 0 18px}
+.hero h1{font-size:clamp(26px,5vw,40px);line-height:1.15;margin:0;font-weight:900;letter-spacing:.01em}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{margin:8px 0 0;color:var(--muted);max-width:560px;line-height:1.65;font-size:15px}
+.price-chip{background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;line-height:1.5;font-size:14px}
+.price-chip b{font-size:20px}
+.price-chip span{opacity:.75}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+.panel h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+.step-no{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;flex:none}
+.hint{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
+label:first-of-type{margin-top:4px}
+input[type=text],textarea,select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;font-size:16px}
+textarea{min-height:64px;resize:vertical;line-height:1.55}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.row2{grid-template-columns:1fr}}
+.upload{border:2px dashed var(--line);border-radius:14px;padding:22px 16px;text-align:center;background:var(--field);width:100%}
+.upload:hover{border-color:var(--accent)}
+.upload b{display:block;font-size:16px;margin-bottom:4px}
+.upload span{color:var(--muted);font-size:13px;line-height:1.6}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.thumb{position:relative;width:76px;height:96px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb button{position:absolute;top:4px;right:4px;width:36px;height:36px;border:none;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1}
+.thumb i{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;font-style:normal;font-size:11px;padding:2px 7px;border-radius:99px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--field);border-radius:99px;padding:10px 16px;min-height:44px;font-weight:700;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
+.swatch{border:2px solid var(--line);border-radius:14px;padding:10px;text-align:left;background:var(--field);min-height:76px}
+.swatch[aria-pressed=true]{border-color:var(--accent)}
+.swatch .bar{display:block;width:100%;height:26px;border-radius:8px;margin-bottom:8px}
+.swatch b{font-size:14px;display:block}
+.swatch span{font-size:12px;color:var(--muted)}
+.trial-note{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px;line-height:1.65}
+.trial-note b{display:block;margin-bottom:2px}
+.trial-note span{color:var(--muted);font-size:13.5px}
+.btn{border:none;border-radius:14px;min-height:54px;padding:14px 20px;font-weight:900;font-size:16px;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
+.order-link{margin-top:14px}
+.btn-primary{background:var(--accent);color:var(--accent-ink)}
+.btn-primary:disabled{opacity:.55;cursor:wait}
+.btn-ghost{background:var(--field);border:1px solid var(--line);color:var(--ink)}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+@media(max-width:520px){.btn-row{grid-template-columns:1fr}}
+.script{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:14px 16px;line-height:1.9;font-size:15px;white-space:pre-wrap}
+.preview-col{position:sticky;top:16px}
+@media(max-width:900px){.preview-col{position:static;order:-1}}
+.phone{background:#0b0c10;border-radius:34px;padding:10px;box-shadow:var(--shadow);max-width:380px;margin:0 auto}
+canvas#stage{width:100%;aspect-ratio:9/16;display:block;border-radius:26px;background:#222}
+.controls{max-width:380px;margin:14px auto 0}
+.action-row{display:grid;grid-template-columns:1fr;gap:10px}
+@media(max-width:900px){
+.wrap{padding-bottom:230px}
+.controls{position:fixed;left:0;right:0;bottom:0;z-index:50;max-width:none;margin:0;
+background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(0,0,0,.18);
+padding:10px 14px calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.controls .progress{margin:2px 0 2px}
+.controls .status{min-height:20px;font-size:12.5px}
+.action-row{grid-template-columns:1fr 1fr}
+.action-row .btn{font-size:15px;padding:12px 8px;min-height:52px}
+}
+.progress{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:12px 0 4px}
+.progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width.15s linear}
+.status{font-size:13px;color:var(--muted);line-height:1.65;min-height:22px;text-align:center}
+.status b{color:var(--good)}
+a.download{display:none;text-align:center;text-decoration:none;background:var(--good);color:#fff;border-radius:14px;padding:16px;font-weight:900;font-size:16px;margin-top:10px}
+a.download.show{display:block}
+.note{font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:12px}
+.sell{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.sell div{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:16px}
+.sell b{font-size:22px;display:block}
+.sell span{color:var(--muted);font-size:13.5px;line-height:1.65;display:block;margin-top:4px}
+footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+<div>
+<h1>小店廣告影片，<em>先免費試做</em></h1>
+<p>上傳商品照、填店名和賣點，自動排成直式廣告影片：動態照片、大字幕、配樂與價格牌。公開試做版的預覽與匯出影片都帶浮水印，滿意再訂購正式版。</p>
+</div>
+<div class="price-chip">免費試做 <b>有浮水印</b><br><span>正式版 NT$1,500／支・3 支 NT$3,900</span></div>
+</header>
+
+<div class="grid">
+<div>
+<section class="panel">
+<h2><span class="step-no">1</span>先選一個範例，或直接填你的店</h2>
+<p class="hint">點範例會填好文案，改成你的店名就能試。照片沒上傳也能預覽（用範例底圖），正式版請換上自己的商品照。</p>
+<div class="chips" id="presets"></div>
+<label for="shop">店名</label>
+<input type="text" id="shop" maxlength="20" value="沐沐茶">
+<label for="product">主打商品（一句話勾住人）</label>
+<input type="text" id="product" maxlength="24" value="黑糖珍珠鮮奶">
+<div class="row2">
+<div><label for="price">價格／優惠</label><input type="text" id="price" maxlength="16" value="第二杯半價"></div>
+<div><label for="cta">結尾行動（電話／IG／地址）</label><input type="text" id="cta" maxlength="28" value="IG 搜尋 @mumu.tea"></div>
+</div>
+</section>
+
+<section class="panel">
+<h2><span class="step-no">2</span>上傳商品照（最多 5 張）</h2>
+<p class="hint">第一張當封面，每張照片會輪流當一個畫面的底圖，自動加緩慢推近的動態。直式照片效果最好。<br><b>隱私說明：</b>照片只在你的瀏覽器本機處理，不會上傳到任何伺服器。</p>
+<button class="upload" id="uploadBtn" type="button"><b>＋ 選擇照片</b><span>從手機相簿選商品照，可一次多選</span></button>
+<input type="file" id="fileInput" accept="image/*" multiple hidden>
+<div class="thumbs" id="thumbs"></div>
+</section>
+
+<section class="panel">
+<h2><span class="step-no">3</span>三個賣點（一行一個）</h2>
+<p class="hint">短句最有力：一句話講一個好處，不要寫成說明書。</p>
+<label for="points">賣點</label>
+<textarea id="points" rows="3">現煮黑糖珍珠，Q 彈不硬心
+鮮奶每日直送，濃而不膩
+甜度冰量都能調整</textarea>
+<label for="hook">開場大字（前 3 秒留住人）</label>
+<input type="text" id="hook" maxlength="22" value="這杯，喝過就回不去了">
+</section>
+
+<section class="panel">
+<h2><span class="step-no">4</span>風格、配樂、長度</h2>
+<p class="hint">選完右邊（手機在上方）預覽會馬上換。</p>
+<div class="swatches" id="themes"></div>
+<label>配樂</label>
+<div class="chips" id="musics"></div>
+<label>影片長度</label>
+<div class="chips" id="durations"></div>
+<div class="trial-note">
+<b>公開試做版固定帶浮水印</b>
+<span>預覽與匯出的影片都會顯示「試做版」浮水印；訂購正式版後，交片檔才會去除浮水印。</span>
+</div>
+</section>
+
+<section class="panel">
+<h2><span class="step-no">5</span>旁白稿與貼文文案</h2>
+<p class="hint">這裡提供<b>旁白稿與試聽</b>；公開試做版匯出的影片含配樂與大字幕，<b>不含旁白聲音</b>。訂購正式版後，交片時才會加錄旁白。貼文文案複製後可直接貼 IG。</p>
+<div class="script" id="scriptBox"></div>
+<div class="btn-row">
+<button class="btn btn-ghost" id="speakBtn" type="button">▶ 試聽旁白</button>
+<button class="btn btn-ghost" id="copyBtn" type="button">複製貼文文案</button>
+</div>
+<p class="status" id="copyStatus"></p>
+</section>
+
+<section class="panel">
+<h2>價格與訂購正式版</h2>
+<p class="hint">先免費試做，確認畫面與文案喜歡，再訂購正式版交片。</p>
+<div class="sell">
+<div><b>免費試做</b><span>可預覽與匯出試做影片，畫面固定帶「試做版」浮水印；匯出含配樂與字幕，不含旁白聲音。</span></div>
+<div><b>NT$1,500／支</b><span>正式版去除浮水印，含旁白與配樂，交片後可直接發布。</span></div>
+<div><b>NT$3,900／3 支</b><span>3 支正式版套餐：主打商品、優惠活動與店面介紹，皆去除浮水印並含旁白與配樂。</span></div>
+</div>
+<a class="btn btn-primary order-link" href="https://docs.google.com/forms/d/e/1FAIpQLSdzo86IBA8S0aFENAF5jMwYiPs55x9WI8tf2a35LqvW-ChAqQ/viewform" target="_blank" rel="noopener noreferrer">訂購正式版</a>
+</section>
+</div>
+
+<div class="preview-col">
+<div class="phone"><canvas id="stage" width="720" height="1280"></canvas></div>
+<div class="controls">
+<div class="progress"><i id="progBar"></i></div>
+<p class="status" id="status">按播放預覽；試做版預覽與匯出都帶浮水印。</p>
+<div class="action-row">
+<button class="btn btn-ghost" id="playBtn" type="button">▶ 播放預覽（含配樂）</button>
+<button class="btn btn-primary" id="exportBtn" type="button">匯出影片</button>
+</div>
+<a class="download" id="downloadLink" download="shop-ad.mp4">⬇ 下載影片</a>
+</div>
+<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。試做版匯出固定帶浮水印，含配樂與字幕、不含旁白聲音；正式版交片才會去除浮水印並加錄旁白。iPhone 匯出 MP4；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。</p>
+</div>
+</div>
+<footer><b>隱私說明：</b>照片只在你的瀏覽器本機處理，不會上傳到任何伺服器。</footer>
+</div>
+
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id);};
+
+var PRESETS = [
+{name:"手搖飲", tags:["手搖飲","珍珠奶茶","飲料推薦"], shop:"沐沐茶", product:"黑糖珍珠鮮奶", price:"第二杯半價", cta:"IG 搜尋 @mumu.tea",
+hook:"這杯，喝過就回不去了", points:["現煮黑糖珍珠，Q 彈不硬心","鮮奶每日直送，濃而不膩","甜度冰量都能調整"]},
+{name:"小吃攤", tags:["台灣小吃","夜市美食","必吃"], shop:"阿嬤滷肉飯", product:"古早味滷肉飯", price:"大碗只要 55 元", cta:"夜市第 3 排・阿嬤滷肉飯",
+hook:"這碗，香到隔壁攤都餓了", points:["滷汁熬足 6 小時，膠質滿滿","手切五花肉，肥而不膩","加一顆滷蛋，幸福加倍"]},
+{name:"美甲工作室", tags:["美甲","貓眼美甲","美甲推薦"], shop:"指尖小日子", product:"秋冬貓眼美甲", price:"新客體驗 799 元", cta:"私訊預約 @nail.days",
+hook:"做完這雙手，拍照不用修", points:["貓眼光澤，轉手就閃","持久 3 週以上不掉邊","含基礎保養與修型"]},
+{name:"服飾小店", tags:["韓版穿搭","針織衫","穿搭推薦"], shop:"巷口衣櫥", product:"韓版寬鬆針織衫", price:"兩件 9 折", cta:"蝦皮搜尋 巷口衣櫥",
+hook:"穿上它，氣質直接拉滿", points:["親膚針織，不刺不癢","寬鬆版型，遮肉顯瘦","三色可選，百搭不出錯"]},
+{name:"寵物用品", tags:["寵物用品","毛孩日常","寵物推薦"], shop:"毛孩小舖", product:"自動餵食器", price:"限時 79 折", cta:"蝦皮搜尋 毛孩小舖",
+hook:"出門在外，毛孩不挨餓", points:["定時定量，餐餐準時","大容量糧桶，7 天免補","App 遠端餵食，安心出門"]}
+];
+
+var THEMES = [
+{id:"hot", name:"熱鬧促銷", desc:"紅橘・夜市感", a:"#ff5a3c", b:"#ffb020", dark:"#2a0e08", bar:"linear-gradient(90deg,#ff5a3c,#ffb020)"},
+{id:"fresh", name:"清新文青", desc:"抹茶綠・質感", a:"#2e9e6b", b:"#b7e3c8", dark:"#0d2b1d", bar:"linear-gradient(90deg,#2e9e6b,#b7e3c8)"},
+{id:"night", name:"深夜質感", desc:"深藍金・高級", a:"#d9b77e", b:"#7ea6ff", dark:"#0d1226", bar:"linear-gradient(90deg,#d9b77e,#7ea6ff)"},
+{id:"pink", name:"甜美粉嫩", desc:"粉紅・美妝感", a:"#ff6fa5", b:"#ffd1e3", dark:"#33101f", bar:"linear-gradient(90deg,#ff6fa5,#ffd1e3)"}
+];
+var MUSICS = [
+{id:"upbeat", name:"活潑跳躍", bpm:132, root:261.63, scale:[0,4,7,12,16,19,24], wave:"triangle"},
+{id:"chill", name:"輕鬆質感", bpm:96, root:220, scale:[0,3,7,10,12,15,19], wave:"sine"},
+{id:"none", name:"無配樂", bpm:120, root:261.63, scale:[0], wave:"sine"}
+];
+
+var state = {
+photos: [], // {img, url}
+theme: THEMES[0],
+music: MUSICS[0],
+tags: PRESETS[0].tags,
+duration: 25,
+playing: false,
+exporting: false,
+startAt: 0,
+raf: 0,
+audio: null
+};
+
+var canvas = $("stage"), ctx = canvas.getContext("2d");
+var W = 720, H = 1280;
+
+/* ---------- 輸入讀取 ---------- */
+function inputs(){
+var pts = $("points").value.split("\n").map(function(s){return s.trim();}).filter(Boolean).slice(0,3);
+while(pts.length < 3) pts.push(pts[pts.length-1] || "用心做好每一份");
+return {
+shop: $("shop").value.trim() || "小店",
+product: $("product").value.trim() || "主打商品",
+price: $("price").value.trim(),
+cta: $("cta").value.trim(),
+hook: $("hook").value.trim() || "你一定要試試看",
+points: pts
+};
+}
+
+/* ---------- 場景時間軸 ---------- */
+function scenes(){
+var d = inputs(), total = state.duration;
+var hook = total * 0.16, end = total * 0.18;
+var mid = (total - hook - end) / 3;
+var list = [{kind:"hook", t0:0, t1:hook, big:d.hook, sub:d.shop + "・" + d.product, photo:0}];
+d.points.forEach(function(p, i){
+list.push({kind:"point", t0:hook + mid*i, t1:hook + mid*(i+1), big:p, sub:"賣點 " + (i+1) + " / 3", photo:i+1});
+});
+list.push({kind:"end", t0:total-end, t1:total, big:d.price || d.product, sub:d.cta, photo:0});
+return list;
+}
+
+/* ---------- 繪圖工具 ---------- */
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r);
+ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();}
+
+function wrapText(text, maxWidth, font){
+ctx.font = font;
+var lines = [], line = "";
+for(var i=0;i<text.length;i++){
+var ch = text[i];
+if(ctx.measureText(line+ch).width > maxWidth && line){ lines.push(line); line = ch;}
+else line += ch;
+}
+if(line) lines.push(line);
+return lines.slice(0,4);
+}
+function easeOut(x){ return 1 - Math.pow(1-x,3);}
+function clamp(x,a,b){ return Math.max(a, Math.min(b,x));}
+
+function drawBackground(scene, p){
+var th = state.theme;
+var ready = state.photos.filter(function(ph){ return ph.img;});
+var photo = ready.length? ready[scene.photo % ready.length].img: null;
+if(photo){
+var zoom = 1.08 + 0.10 * p; // 緩慢推近
+var scale = Math.max(W/photo.width, H/photo.height) * zoom;
+var w = photo.width*scale, h = photo.height*scale;
+var dx = (W-w)/2 + (scene.photo%2? 1: -1) * 18 * p;
+var dy = (H-h)/2;
+ctx.drawImage(photo, dx, dy, w, h);
+} else {
+var g = ctx.createLinearGradient(0,0,W,H);
+g.addColorStop(0, th.dark); g.addColorStop(0.55, th.a); g.addColorStop(1, th.b);
+ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+// 漂移光圈，讓範例底圖也有動態
+for(var i=0;i<5;i++){
+var cx = W*(0.15+0.2*i) + Math.sin(p*3+i)*40;
+var cy = H*(0.18+0.16*i) - p*60;
+var rad = 90 + i*36;
+var rg = ctx.createRadialGradient(cx,cy,0,cx,cy,rad);
+rg.addColorStop(0,"rgba(255,255,255,.28)"); rg.addColorStop(1,"rgba(255,255,255,0)");
+ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(cx,cy,rad,0,7); ctx.fill();
+}
+ctx.fillStyle = "rgba(255,255,255,.16)";
+ctx.font = "900 300px 'Noto Serif TC',serif";
+ctx.textAlign = "center";
+ctx.fillText(inputs().shop.charAt(0), W/2, H*0.42);
+}
+// 底部漸層，確保字幕可讀
+var shade = ctx.createLinearGradient(0,H*0.38,0,H);
+shade.addColorStop(0,"rgba(0,0,0,0)"); shade.addColorStop(1,"rgba(0,0,0,.78)");
+ctx.fillStyle = shade; ctx.fillRect(0,0,W,H);
+var top = ctx.createLinearGradient(0,0,0,H*0.2);
+top.addColorStop(0,"rgba(0,0,0,.45)"); top.addColorStop(1,"rgba(0,0,0,0)");
+ctx.fillStyle = top; ctx.fillRect(0,0,W,H*0.2);
+}
+
+function drawFrame(t){
+var d = inputs(), th = state.theme, list = scenes();
+var scene = list[list.length-1];
+for(var i=0;i<list.length;i++){ if(t >= list[i].t0 && t < list[i].t1){ scene = list[i]; break;}}
+var p = clamp((t - scene.t0) / (scene.t1 - scene.t0), 0, 1);
+var enter = easeOut(clamp(p/0.22, 0, 1));
+var exit = scene.kind === "end"? 1: 1 - clamp((p-0.9)/0.1, 0, 1);
+
+ctx.clearRect(0,0,W,H);
+drawBackground(scene, p);
+
+// 頂部店名牌
+ctx.globalAlpha = 0.95;
+ctx.font = "700 34px 'Noto Sans TC',sans-serif";
+var shopW = ctx.measureText(d.shop).width + 56;
+ctx.fillStyle = "rgba(0,0,0,.45)"; rr(36,44,shopW,58,29); ctx.fill();
+ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+ctx.fillText(d.shop, 64, 75);
+ctx.globalAlpha = 1;
+
+// 主字幕
+ctx.save();
+ctx.globalAlpha = enter * exit;
+var rise = (1-enter) * 46;
+var bigFont = scene.kind === "end"? "900 92px 'Noto Sans TC',sans-serif"
+: scene.kind === "hook"? "900 84px 'Noto Sans TC',sans-serif"
+: "900 68px 'Noto Sans TC',sans-serif";
+var lines = wrapText(scene.big, W-110, bigFont);
+var lineH = scene.kind === "point"? 92: 112;
+var baseY = H - 300 - (lines.length-1)*lineH + rise;
+// 強調色底線
+ctx.fillStyle = th.a;
+rr(56, baseY - lineH*0.62, 14, lines.length*lineH - 18, 7); ctx.fill();
+ctx.font = bigFont; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4;
+ctx.fillStyle = "#fff";
+lines.forEach(function(ln, i){ ctx.fillText(ln, 92, baseY + i*lineH);});
+ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+// 副標
+if(scene.sub){
+ctx.font = "500 38px 'Noto Sans TC',sans-serif";
+ctx.fillStyle = "rgba(255,255,255,.92)";
+var subLines = wrapText(scene.sub, W-150, ctx.font);
+subLines.forEach(function(ln,i){ ctx.fillText(ln, 92, baseY + lines.length*lineH + 26 + i*50);});
+}
+ctx.restore();
+
+// 價格牌（非結尾場景也露出，勾住人）
+if(d.price && scene.kind!== "end"){
+ctx.save();
+var pop = 1 + 0.05*Math.sin(t*4);
+ctx.translate(W-150, 190); ctx.rotate(-0.1); ctx.scale(pop,pop);
+ctx.fillStyle = th.b; ctx.beginPath(); ctx.arc(0,0,104,0,7); ctx.fill();
+ctx.fillStyle = "#1a1206"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+// 價格字越長字級越小，確保整段塞得進圓牌（直徑 208，內縮後可用寬約 150）
+var pSize = 44, pl = [];
+while(pSize > 20){
+pl = wrapText(d.price, 150, "900 " + pSize + "px 'Noto Sans TC',sans-serif");
+if(pl.length * pSize * 1.2 <= 150) break;
+pSize -= 4;
+}
+ctx.font = "900 " + pSize + "px 'Noto Sans TC',sans-serif";
+pl.forEach(function(ln,i){ ctx.fillText(ln, 0, (i-(pl.length-1)/2)*pSize*1.2);});
+ctx.restore();
+}
+
+// 進度條
+ctx.fillStyle = "rgba(255,255,255,.3)"; rr(36,H-44,W-72,8,4); ctx.fill();
+ctx.fillStyle = th.a; rr(36,H-44,(W-72)*clamp(t/state.duration,0,1),8,4); ctx.fill();
+
+// 公開試做版浮水印：每一幀固定繪製，預覽與匯出共用同一畫布
+ctx.save();
+ctx.translate(W/2,H/2); ctx.rotate(-0.32);
+ctx.font = "900 64px 'Noto Sans TC',sans-serif";
+ctx.textAlign = "center"; ctx.textBaseline = "middle";
+ctx.fillStyle = "rgba(255,255,255,.30)";
+ctx.fillText("試 做 版", 0, 0);
+ctx.font = "500 30px 'Noto Sans TC',sans-serif";
+ctx.fillStyle = "rgba(255,255,255,.26)";
+ctx.fillText("訂購正式版去除浮水印", 0, 58);
+ctx.restore();
+}
+
+/* ---------- 配樂（WebAudio 合成） ---------- */
+function startMusic(dest){
+  if(state.music.id === "none") return null;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return null;
+  return runMusic(new AC(), dest || null);
+}
+
+/* ---------- 播放 / 匯出 ---------- */
+function setStatus(html){ $("status").innerHTML = html;}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(ch){
+return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+});}
+
+function playPreview(){
+if(state.playing || state.exporting) return;
+state.playing = true;
+$("playBtn").textContent = "■ 停止預覽";
+var music = startMusic(null);
+var t0 = performance.now();
+function tick(now){
+var t = (now - t0)/1000;
+if(!state.playing){ if(music) music.stop(); return;}
+if(t >= state.duration){
+drawFrame(state.duration - 0.01);
+stopPreview(music);
+setStatus("預覽播完。滿意就按「匯出影片」。");
+return;
+}
+drawFrame(t);
+$("progBar").style.width = (t/state.duration*100) + "%";
+state.raf = requestAnimationFrame(tick);
+}
+state.raf = requestAnimationFrame(tick);
+state._music = music;
+}
+function stopPreview(music){
+state.playing = false;
+cancelAnimationFrame(state.raf);
+if(music) music.stop();
+if(state._music && state._music!== music) state._music.stop();
+state._music = null;
+$("playBtn").textContent = "▶ 播放預覽（含配樂）";
+$("progBar").style.width = "0";
+}
+
+function exportVideo(){
+if(state.exporting) return;
+if(state.playing) stopPreview();
+if(!canvas.captureStream || typeof MediaRecorder === "undefined"){
+setStatus("這個瀏覽器不支援錄影匯出，請改用 Safari 或 Chrome 最新版。");
+return;
+}
+var mime = "";
+// 明確要求 H.264 的 MP4 優先；只寫 video/mp4 時部分 Chromium 會塞 VP9，
+// 檔名是 MP4 卻播不了，寧可誠實匯出 WebM 並提示轉檔
+var candidates = ["video/mp4;codecs=avc1,mp4a.40.2","video/webm;codecs=vp9,opus","video/mp4","video/webm"];
+for(var i=0;i<candidates.length;i++){
+if(MediaRecorder.isTypeSupported(candidates[i])){ mime = candidates[i]; break;}
+}
+// 30fps 連續擷取畫布；captureStream(0) 不呼叫 requestFrame 會錄到靜止畫面
+var stream = canvas.captureStream(30);
+var music = startMusicForExport(stream);
+
+var rec;
+try{ rec = new MediaRecorder(stream, mime? {mimeType:mime, videoBitsPerSecond:8000000}: undefined);}
+catch(e){ rec = new MediaRecorder(stream);}
+var chunks = [];
+rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data);};
+rec.onstop = function(){
+state.exporting = false;
+$("exportBtn").disabled = false;
+$("exportBtn").textContent = "匯出影片";
+if(music) music.stop();
+var type = rec.mimeType || mime || "video/webm";
+var ext = type.indexOf("mp4") >= 0? "mp4": "webm";
+var blob = new Blob(chunks, {type:type});
+var url = URL.createObjectURL(blob);
+var d = inputs();
+var link = $("downloadLink");
+link.href = url;
+link.download = d.shop + "-廣告影片-試做版." + ext;
+link.textContent = "⬇ 下載試做影片（" + ext.toUpperCase() + "・" +
+      (blob.size >= 1048576 ? (blob.size/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(blob.size/1024)) + " KB") + "）";
+link.classList.add("show");
+setStatus("<b>試做版匯出完成！</b>影片帶浮水印，點下方綠色按鈕下載；滿意後可訂購正式版。" +
+(ext === "webm"? "（WebM 若無法上傳 IG，請用 iPhone Safari 再匯出一次取得 MP4）": ""));
+$("progBar").style.width = "100%";
+};
+
+state.exporting = true;
+$("exportBtn").disabled = true;
+$("downloadLink").classList.remove("show");
+rec.start(250);
+var t0 = performance.now();
+function tick(now){
+var t = (now - t0)/1000;
+if(t >= state.duration){
+drawFrame(state.duration - 0.01);
+setTimeout(function(){ try{ rec.stop();}catch(e){}}, 120);
+return;
+}
+drawFrame(t);
+$("progBar").style.width = (t/state.duration*100) + "%";
+setStatus("錄製中… " + Math.ceil(state.duration - t) + " 秒，請停留在這個畫面。");
+requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+}
+
+/* 匯出專用配樂：音樂同時送喇叭與錄影音軌 */
+function startMusicForExport(stream){
+if(state.music.id === "none") return null;
+var AC = window.AudioContext || window.webkitAudioContext;
+if(!AC) return null;
+var ac = new AC();
+var dest = ac.createMediaStreamDestination();
+dest.stream.getAudioTracks().forEach(function(tr){ stream.addTrack(tr);});
+// 借用 startMusic 的合成邏輯需要同 context，改在此重用全域旗標
+return runMusic(ac, dest);
+}
+function runMusic(ac, dest){
+// iOS 上 AudioContext 常以 suspended 建立，不 resume 就完全沒聲音
+if(ac.state === "suspended" && ac.resume) ac.resume();
+var master = ac.createGain(); master.gain.value = 0.5;
+master.connect(ac.destination);
+if(dest) master.connect(dest);
+var m = state.music, beat = 60/m.bpm, step = 0;
+var chords = [[0,4,7],[5,9,12],[7,11,14],[4,7,12]];
+var timer = setInterval(function(){
+var t = ac.currentTime + 0.06;
+var chord = chords[Math.floor(step/8) % 4];
+var note = m.scale[(step*3 + Math.floor(step/4)) % m.scale.length];
+var osc = ac.createOscillator(), g = ac.createGain();
+osc.type = m.wave;
+osc.frequency.value = m.root * Math.pow(2, note/12);
+g.gain.setValueAtTime(0.0001, t);
+g.gain.exponentialRampToValueAtTime(0.22, t+0.02);
+g.gain.exponentialRampToValueAtTime(0.0001, t+beat*0.95);
+osc.connect(g); g.connect(master); osc.start(t); osc.stop(t+beat);
+if(step % 2 === 0){
+var b = ac.createOscillator(), bg = ac.createGain();
+b.type = "sine";
+b.frequency.value = (m.root/2) * Math.pow(2, chord[0]/12);
+bg.gain.setValueAtTime(0.0001, t);
+bg.gain.exponentialRampToValueAtTime(0.30, t+0.02);
+bg.gain.exponentialRampToValueAtTime(0.0001, t+beat*1.8);
+b.connect(bg); bg.connect(master); b.start(t); b.stop(t+beat*2);
+}
+if(m.id === "upbeat" && step % 2 === 1){
+var len = ac.sampleRate * 0.05;
+var buf = ac.createBuffer(1, len, ac.sampleRate);
+var data = buf.getChannelData(0);
+for(var i=0;i<len;i++) data[i] = (Math.random()*2-1) * (1-i/len);
+var src = ac.createBufferSource(); src.buffer = buf;
+var ng = ac.createGain(); ng.gain.value = 0.12;
+var hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 6000;
+src.connect(hp); hp.connect(ng); ng.connect(master); src.start(t);
+}
+step++;
+}, beat*500);
+return { ac: ac, stop: function(){ clearInterval(timer); try{ ac.close();}catch(e){}}};
+}
+
+/* ---------- 文案產生 ---------- */
+function scriptLines(){
+var d = inputs();
+return [
+d.hook + "！",
+d.shop + "的" + d.product + "，",
+d.points[0] + "，",
+d.points[1] + "，",
+d.points[2] + "。",
+(d.price? "現在" + d.price + "，": "") + d.cta + "，快來試試！"
+];
+}
+function refreshScript(){
+$("scriptBox").textContent = scriptLines().join("\n");
+}
+function categoryTags(d){
+var text = d.shop + d.product + d.points.join("");
+var rules = [
+[/美甲|指甲|光療/, ["美甲","美甲推薦","光療美甲"]],
+[/寵物|毛孩|貓|狗|餵食/, ["寵物用品","毛孩日常","寵物推薦"]],
+[/針織|服飾|穿搭|衣|褲|裙/, ["穿搭推薦","韓版穿搭","小店穿搭"]],
+[/珍珠|鮮奶|茶飲|手搖|咖啡|飲料/, ["手搖飲","飲料推薦","珍珠奶茶"]],
+[/滷肉|小吃|夜市|飯|麵|攤/, ["台灣小吃","夜市美食","必吃"]]
+];
+for(var i=0;i<rules.length;i++){ if(rules[i][0].test(text)) return rules[i][1];}
+return state.tags || ["小店推薦"];
+}
+function hashtag(s){ return "#" + String(s).replace(/[\s#@・·,，。!！?？:：;；/\\|()（）\[\]【】'"「」]/g, "");}
+function postCopy(){
+var d = inputs();
+var tags = [hashtag(d.shop), hashtag(d.product)]
+.concat(categoryTags(d).map(hashtag)).concat(["#小店推薦"]);
+tags = tags.filter(function(t,i){ return t.length > 1 && tags.indexOf(t) === i;});
+return "" + d.product + "\n" + d.hook + "\n\n" +
+d.points.map(function(p){ return "✔ " + p;}).join("\n") +
+(d.price? "\n\n🎁 " + d.price: "") +
+(d.cta? "\n📍 " + d.cta: "") +
+"\n\n" + tags.join(" ");
+}
+
+/* ---------- UI 建置 ---------- */
+function chipGroup(el, items, getLabel, isActive, onPick){
+el.innerHTML = "";
+items.forEach(function(item){
+var b = document.createElement("button");
+b.type = "button"; b.className = "chip"; b.textContent = getLabel(item);
+b.setAttribute("aria-pressed", isActive(item)? "true": "false");
+b.addEventListener("click", function(){ onPick(item);});
+el.appendChild(b);
+});
+}
+function refreshChips(){
+chipGroup($("presets"), PRESETS, function(p){return p.name;}, function(){return false;}, function(p){
+$("shop").value = p.shop; $("product").value = p.product; $("price").value = p.price;
+$("cta").value = p.cta; $("hook").value = p.hook; $("points").value = p.points.join("\n");
+state.tags = p.tags;
+refreshAll();
+setStatus("已套用「" + p.name + "」範例，改成你的店名、換上照片就能匯出。");
+window.scrollTo({top:0, behavior:"smooth"});
+});
+chipGroup($("musics"), MUSICS, function(m){return m.name;},
+function(m){return m.id === state.music.id;},
+function(m){ state.music = m; refreshChips();});
+chipGroup($("durations"), [15,25,30], function(s){return s + " 秒";},
+function(s){return s === state.duration;},
+function(s){ state.duration = s; refreshChips(); drawFrame(0.6);});
+var tg = $("themes"); tg.innerHTML = "";
+THEMES.forEach(function(th){
+var b = document.createElement("button");
+b.type = "button"; b.className = "swatch";
+b.setAttribute("aria-pressed", th.id === state.theme.id? "true": "false");
+b.innerHTML = '<div class="bar" style="background:' + th.bar + '"></div><b>' + th.name + '</b><span>' + th.desc + '</span>';
+b.addEventListener("click", function(){ state.theme = th; refreshChips(); drawFrame(0.6);});
+tg.appendChild(b);
+});
+}
+
+function renderThumbs(){
+var box = $("thumbs"); box.innerHTML = "";
+state.photos.forEach(function(ph, i){
+var div = document.createElement("div"); div.className = "thumb";
+var img = document.createElement("img"); img.src = ph.url; img.alt = "商品照 " + (i+1);
+var tag = document.createElement("i"); tag.textContent = i === 0? "封面": "第" + (i+1) + "張";
+var del = document.createElement("button"); del.type = "button"; del.textContent = "×";
+del.setAttribute("aria-label", "刪除這張照片");
+del.addEventListener("click", function(){
+URL.revokeObjectURL(ph.url);
+state.photos.splice(i,1); renderThumbs(); drawFrame(0.6);
+});
+div.appendChild(img); div.appendChild(tag); div.appendChild(del);
+box.appendChild(div);
+});
+}
+
+$("uploadBtn").addEventListener("click", function(){ $("fileInput").click();});
+$("fileInput").addEventListener("change", function(e){
+var files = Array.prototype.slice.call(e.target.files || []);
+var room = 5 - state.photos.length;
+var picked = files.slice(0, room);
+// 先依選取順序佔位，讀取完成再填圖，順序不會被讀取速度打亂
+var slots = picked.map(function(f){
+var slot = {img:null, url:URL.createObjectURL(f), name:f.name};
+state.photos.push(slot);
+return slot;
+});
+renderThumbs();
+slots.forEach(function(slot){
+var img = new Image();
+img.onload = function(){ slot.img = img; renderThumbs(); drawFrame(0.6);};
+img.onerror = function(){
+var idx = state.photos.indexOf(slot);
+if(idx >= 0) state.photos.splice(idx, 1);
+URL.revokeObjectURL(slot.url);
+renderThumbs(); drawFrame(0.6);
+setStatus("「" + escapeHtml(slot.name) + "」讀不出來，已略過。可能是 HEIC 或檔案損壞，請換 JPG／PNG 再試。");
+};
+img.src = slot.url;
+});
+if(files.length > room) setStatus("最多 5 張，已取前 " + room + " 張。");
+e.target.value = "";
+});
+
+["shop","product","price","cta","hook","points"].forEach(function(id){
+$(id).addEventListener("input", function(){ refreshScript(); if(!state.playing &&!state.exporting) drawFrame(0.6);});
+});
+$("playBtn").addEventListener("click", function(){
+if(state.playing){ stopPreview(); drawFrame(0.6); setStatus("已停止預覽。");}
+else playPreview();
+});
+$("exportBtn").addEventListener("click", exportVideo);
+
+$("speakBtn").addEventListener("click", function(){
+if(!("speechSynthesis" in window)){ $("copyStatus").textContent = "這個瀏覽器不支援語音試聽。"; return;}
+speechSynthesis.cancel();
+var u = new SpeechSynthesisUtterance(scriptLines().join(""));
+u.lang = "zh-TW"; u.rate = 1.05;
+var voices = speechSynthesis.getVoices();
+for(var i=0;i<voices.length;i++){ if(voices[i].lang && voices[i].lang.indexOf("zh") === 0){ u.voice = voices[i]; break;}}
+speechSynthesis.speak(u);
+$("copyStatus").textContent = "旁白試聽中…（正式交片照稿加錄，效果更自然）";
+});
+$("copyBtn").addEventListener("click", function(){
+var text = postCopy();
+function done(){ $("copyStatus").textContent = "貼文文案已複製，貼到 IG／Threads 就能發。";}
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(done, function(){ fallback();});
+} else fallback();
+function fallback(){
+var ta = document.createElement("textarea");
+ta.value = text; document.body.appendChild(ta); ta.select();
+try{ document.execCommand("copy"); done();}
+catch(e){ $("copyStatus").textContent = "複製失敗，請長按上方文案手動複製。";}
+document.body.removeChild(ta);
+}
+});
+
+function refreshAll(){ refreshScript(); drawFrame(0.6);}
+refreshChips();
+refreshAll();
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ drawFrame(0.6);});
+</script>
+</body>
+</html>
