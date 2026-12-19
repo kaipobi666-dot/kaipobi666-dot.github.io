@@ -102,6 +102,14 @@ a.download.show{display:block}
 .sell div{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:16px}
 .sell b{font-size:22px;display:block}
 .sell span{color:var(--muted);font-size:13.5px;line-height:1.65;display:block;margin-top:4px}
+
+.copy-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.copy-card{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.copy-card h3{margin:0 0 8px;font-size:15px}
+.copy-card pre{margin:0;white-space:pre-wrap;font:inherit;line-height:1.8;font-size:14.5px}
+.copy-card .btn{margin-top:10px;min-height:48px}
+.titles{margin:0;padding-left:22px;line-height:2;font-size:15px}
+canvas#poster{width:100%;max-width:420px;aspect-ratio:4/5;display:block;margin:0 auto;border-radius:16px;border:1px solid var(--line);background:#222}
 footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margin-top:8px}
 </style>
 </head>
@@ -173,6 +181,28 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 <button class="btn btn-ghost" id="copyBtn" type="button">複製貼文文案</button>
 </div>
 <p class="status" id="copyStatus"></p>
+</section>
+
+
+<section class="panel">
+<h2><span class="step-no">6</span>文宣產生器：海報＋文案一次好</h2>
+<p class="hint">用上面填的店名、商品、賣點和價格，自動排一張 IG 海報圖，再寫 3 種風格的貼文文案和 5 個標題。全部在你的瀏覽器本機產生，不上傳資料。試做海報固定帶浮水印，正式版 NT$1,500 交付去浮水印海報＋影片＋文案。</p>
+<canvas id="poster" width="1080" height="1350"></canvas>
+<div class="btn-row">
+<button class="btn btn-ghost" id="posterBtn" type="button">重新產生海報與文案</button>
+<button class="btn btn-primary" id="posterDl" type="button">下載海報 PNG（試做版）</button>
+</div>
+<p class="status" id="posterStatus"></p>
+<div class="copy-grid" style="margin-top:14px">
+<div class="copy-card"><h3>標題候選（5 個）</h3><ol class="titles" id="titleList"></ol>
+<button class="btn btn-ghost" data-copy="titles" type="button">複製標題</button></div>
+<div class="copy-card"><h3>真人分享風</h3><pre id="copyHuman"></pre>
+<button class="btn btn-ghost" data-copy="copyHuman" type="button">複製這篇</button></div>
+<div class="copy-card"><h3>促銷風</h3><pre id="copyPromo"></pre>
+<button class="btn btn-ghost" data-copy="copyPromo" type="button">複製這篇</button></div>
+<div class="copy-card"><h3>故事風</h3><pre id="copyStory"></pre>
+<button class="btn btn-ghost" data-copy="copyStory" type="button">複製這篇</button></div>
+</div>
 </section>
 
 <section class="panel">
@@ -691,7 +721,7 @@ var b = document.createElement("button");
 b.type = "button"; b.className = "swatch";
 b.setAttribute("aria-pressed", th.id === state.theme.id? "true": "false");
 b.innerHTML = '<div class="bar" style="background:' + th.bar + '"></div><b>' + th.name + '</b><span>' + th.desc + '</span>';
-b.addEventListener("click", function(){ state.theme = th; refreshChips(); drawFrame(0.6);});
+b.addEventListener("click", function(){ state.theme = th; refreshChips(); drawFrame(0.6); drawPoster();});
 tg.appendChild(b);
 });
 }
@@ -727,7 +757,7 @@ return slot;
 renderThumbs();
 slots.forEach(function(slot){
 var img = new Image();
-img.onload = function(){ slot.img = img; renderThumbs(); drawFrame(0.6);};
+img.onload = function(){ slot.img = img; renderThumbs(); drawFrame(0.6); drawPoster();};
 img.onerror = function(){
 var idx = state.photos.indexOf(slot);
 if(idx >= 0) state.photos.splice(idx, 1);
@@ -742,7 +772,7 @@ e.target.value = "";
 });
 
 ["shop","product","price","cta","hook","points"].forEach(function(id){
-$(id).addEventListener("input", function(){ refreshScript(); if(!state.playing &&!state.exporting) drawFrame(0.6);});
+$(id).addEventListener("input", function(){ refreshScript(); refreshCopy(); if(!state.playing &&!state.exporting) drawFrame(0.6);});
 });
 $("playBtn").addEventListener("click", function(){
 if(state.playing){ stopPreview(); drawFrame(0.6); setStatus("已停止預覽。");}
@@ -775,7 +805,160 @@ document.body.removeChild(ta);
 }
 });
 
-function refreshAll(){ refreshScript(); drawFrame(0.6);}
+
+/* ---------- 文宣產生器 ----------
+   文案規則參考 0xMulight/human-social-copy（MIT License，
+   Copyright (c) 2026 0xMulight）：去 AI 味、去套話、保留具體資訊。
+   以下規則已改寫成台灣小店版，文案為本機規則模板產生，非 AI 即時生成，
+   也未抄襲原專案範例文案。 */
+function cleanPoint(p){ return String(p).replace(/[。！!]+$/,"").trim(); }
+function copyTitles(d){
+  return [
+    d.hook,
+    d.shop + "的" + d.product + "，到底好在哪？",
+    "第一次來" + d.shop + "，先點" + d.product,
+    d.product + (d.price ? "｜" + d.price : "") + "，錯過可惜",
+    "巷口小店的私藏：" + d.product
+  ];
+}
+function copyTexts(d){
+  var pts = d.points.map(cleanPoint);
+  var tags = [hashtag(d.shop), hashtag(d.product)]
+    .concat(categoryTags(d).map(hashtag)).concat(["#小店推薦"]);
+  tags = tags.filter(function(t,i){ return t.length > 1 && tags.indexOf(t) === i; }).join(" ");
+  var priceLine = d.price ? "現在" + d.price + "。" : "";
+  var ctaLine = d.cta ? d.cta + "。" : "";
+  return {
+    human: "老實說，" + d.shop + "這款" + d.product + "我本來沒抱太大期待。\n" +
+      "結果" + pts[0] + "，這點真的有差。\n" +
+      pts[1] + "，" + pts[2] + "。\n" +
+      priceLine + ctaLine + "有經過可以試試，不用特地跑一趟。\n\n" + tags,
+    promo: d.hook + "\n" +
+      d.shop + "｜" + d.product + "\n" +
+      pts.map(function(p){ return "✔ " + p; }).join("\n") + "\n" +
+      (d.price ? "🎁 " + d.price + "\n" : "") +
+      (d.cta ? "📍 " + d.cta + "\n" : "") +
+      "數量有限，賣完就沒了。\n\n" + tags,
+    story: "開" + d.shop + "到現在，最常被問的就是" + d.product + "。\n" +
+      "我們堅持" + pts[0] + "，因為自己也要吃、用得安心。\n" +
+      pts[1] + "，" + pts[2] + "，這些小事慢慢累積，就變成客人一直回來的原因。\n" +
+      priceLine + ctaLine + "謝謝每一位老客人，也歡迎新朋友來坐坐。\n\n" + tags
+  };
+}
+function drawPoster(){
+  var c = $("poster"), g = c.getContext("2d"), d = inputs(), th = state.theme;
+  var PW = 1080, PH = 1350;
+  var ready = state.photos.filter(function(ph){ return ph.img; });
+  if(ready.length){
+    var photo = ready[0].img;
+    var scale = Math.max(PW/photo.width, PH/photo.height);
+    var w = photo.width*scale, h = photo.height*scale;
+    g.drawImage(photo, (PW-w)/2, (PH-h)/2, w, h);
+  } else {
+    var grad = g.createLinearGradient(0,0,PW,PH);
+    grad.addColorStop(0, th.dark); grad.addColorStop(0.55, th.a); grad.addColorStop(1, th.b);
+    g.fillStyle = grad; g.fillRect(0,0,PW,PH);
+    g.fillStyle = "rgba(255,255,255,.16)";
+    g.font = "900 460px 'Noto Serif TC',serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(d.shop.charAt(0), PW/2, PH*0.34);
+  }
+  var shade = g.createLinearGradient(0,PH*0.32,0,PH);
+  shade.addColorStop(0,"rgba(0,0,0,0)"); shade.addColorStop(1,"rgba(0,0,0,.82)");
+  g.fillStyle = shade; g.fillRect(0,0,PW,PH);
+  g.textAlign = "left"; g.textBaseline = "middle";
+  // 店名牌
+  g.font = "700 44px 'Noto Sans TC',sans-serif";
+  var sw = g.measureText(d.shop).width + 72;
+  g.fillStyle = "rgba(0,0,0,.5)";
+  g.beginPath(); g.roundRect(48,48,sw,76,38); g.fill();
+  g.fillStyle = "#fff"; g.fillText(d.shop, 84, 88);
+  // 價格牌
+  if(d.price){
+    g.save(); g.translate(PW-190, 240); g.rotate(-0.1);
+    g.fillStyle = th.b; g.beginPath(); g.arc(0,0,132,0,7); g.fill();
+    g.fillStyle = "#1a1206"; g.textAlign = "center";
+    var ps = 54, pl = [];
+    while(ps > 24){
+      g.font = "900 " + ps + "px 'Noto Sans TC',sans-serif";
+      pl = []; var line = "";
+      for(var i=0;i<d.price.length;i++){
+        if(g.measureText(line + d.price[i]).width > 190 && line){ pl.push(line); line = d.price[i]; }
+        else line += d.price[i];
+      }
+      if(line) pl.push(line);
+      if(pl.length * ps * 1.2 <= 190) break;
+      ps -= 4;
+    }
+    pl.forEach(function(ln,i){ g.fillText(ln, 0, (i-(pl.length-1)/2)*ps*1.2); });
+    g.restore(); g.textAlign = "left";
+  }
+  // 主標 + 賣點 + CTA
+  var y = PH - 620;
+  g.fillStyle = th.a; g.beginPath(); g.roundRect(64, y-58, 16, 330, 8); g.fill();
+  g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 18;
+  g.font = "900 96px 'Noto Sans TC',sans-serif";
+  var lines = [], cur = "";
+  for(var j=0;j<d.hook.length;j++){
+    if(g.measureText(cur + d.hook[j]).width > PW-220 && cur){ lines.push(cur); cur = d.hook[j]; }
+    else cur += d.hook[j];
+  }
+  if(cur) lines.push(cur);
+  lines.slice(0,2).forEach(function(ln,i){ g.fillText(ln, 110, y + i*118); });
+  g.shadowBlur = 0;
+  g.font = "500 46px 'Noto Sans TC',sans-serif"; g.fillStyle = "rgba(255,255,255,.94)";
+  var sub = d.shop + "・" + d.product;
+  g.fillText(sub, 110, y + lines.slice(0,2).length*118 + 30);
+  g.font = "500 42px 'Noto Sans TC',sans-serif";
+  d.points.forEach(function(p,i){ g.fillText("✔ " + cleanPoint(p), 110, PH - 240 + i*56); });
+  if(d.cta){ g.font = "700 44px 'Noto Sans TC',sans-serif"; g.fillStyle = th.b;
+    g.fillText(d.cta, 110, PH - 240 + d.points.length*56 + 16); }
+  // 試做版浮水印：預覽與下載 PNG 共用同一畫布，固定繪製、無去除路徑
+  g.save(); g.translate(PW/2, PH/2); g.rotate(-0.32);
+  g.textAlign = "center";
+  g.font = "900 92px 'Noto Sans TC',sans-serif"; g.fillStyle = "rgba(255,255,255,.30)";
+  g.fillText("試 做 版", 0, 0);
+  g.font = "500 42px 'Noto Sans TC',sans-serif"; g.fillStyle = "rgba(255,255,255,.26)";
+  g.fillText("訂購正式版去除浮水印", 0, 84);
+  g.restore();
+}
+function refreshCopy(){
+  var d = inputs(), texts = copyTexts(d), titles = copyTitles(d);
+  $("titleList").innerHTML = titles.map(function(t){
+    return "<li>" + escapeHtml(t) + "</li>"; }).join("");
+  $("copyHuman").textContent = texts.human;
+  $("copyPromo").textContent = texts.promo;
+  $("copyStory").textContent = texts.story;
+  drawPoster();
+}
+$("posterBtn").addEventListener("click", function(){
+  refreshCopy();
+  $("posterStatus").textContent = "海報與文案已依目前輸入重新產生。";
+});
+$("posterDl").addEventListener("click", function(){
+  drawPoster();
+  var a = document.createElement("a");
+  a.download = inputs().shop + "-海報-試做版.png";
+  a.href = $("poster").toDataURL("image/png");
+  a.click();
+  $("posterStatus").textContent = "試做海報已下載（帶浮水印）。正式版 NT$1,500 交付去浮水印海報＋影片＋文案。";
+});
+Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function(btn){
+  btn.addEventListener("click", function(){
+    var key = btn.getAttribute("data-copy");
+    var text = key === "titles" ? copyTitles(inputs()).join("\n") : $(key).textContent;
+    function done(){ $("posterStatus").textContent = "已複製，貼到 IG／Threads 就能發。"; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){});
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); done(); }catch(e){}
+      document.body.removeChild(ta);
+    }
+  });
+});
+
+function refreshAll(){ refreshScript(); refreshCopy(); drawFrame(0.6);}
 refreshChips();
 refreshAll();
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ drawFrame(0.6);});
