@@ -109,6 +109,8 @@ a.download.show{display:block}
 .copy-card pre{margin:0;white-space:pre-wrap;font:inherit;line-height:1.8;font-size:14.5px}
 .copy-card .btn{margin-top:10px;min-height:48px}
 .titles{margin:0;padding-left:22px;line-height:2;font-size:15px}
+.copy-card .use{margin:0 0 8px;color:var(--muted);font-size:13px;line-height:1.6}
+.hook-label{font-weight:700;font-size:14px;margin:14px 0 8px}
 canvas#poster{width:100%;max-width:420px;aspect-ratio:4/5;display:block;margin:0 auto;border-radius:16px;border:1px solid var(--line);background:#222}
 footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margin-top:8px}
 </style>
@@ -186,22 +188,34 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 
 <section class="panel">
 <h2><span class="step-no">6</span>文宣產生器：海報＋文案一次好</h2>
-<p class="hint">用上面填的店名、商品、賣點和價格，自動排一張 IG 海報圖，再寫 3 種風格的貼文文案和 5 個標題。全部在你的瀏覽器本機產生，不上傳資料。試做海報固定帶浮水印，正式版 NT$1,500 交付去浮水印海報＋影片＋文案。</p>
+<p class="hint">用上面填的店名、商品、賣點和價格，自動排一張 IG 海報圖，再用 4 種行銷框架寫貼文文案（PAS 痛點／AIDA 廣告／前後對比／真人分享），加前 3 秒鉤子句和標題候選。全部在你的瀏覽器本機產生，不上傳資料。試做海報固定帶浮水印，正式版 NT$1,500 交付去浮水印海報＋影片＋文案。</p>
 <canvas id="poster" width="1080" height="1350"></canvas>
+<p class="hook-label">海報大標用哪種框架鉤子？</p>
+<div class="chips" id="posterHooks">
+<button class="chip" type="button" data-poster-hook="original" aria-pressed="true">原本開場大字</button>
+<button class="chip" type="button" data-poster-hook="pas" aria-pressed="false">PAS 痛點</button>
+<button class="chip" type="button" data-poster-hook="aida" aria-pressed="false">AIDA 廣告</button>
+<button class="chip" type="button" data-poster-hook="bab" aria-pressed="false">前後對比</button>
+<button class="chip" type="button" data-poster-hook="human" aria-pressed="false">真人分享</button>
+</div>
 <div class="btn-row">
 <button class="btn btn-ghost" id="posterBtn" type="button">重新產生海報與文案</button>
 <button class="btn btn-primary" id="posterDl" type="button">下載海報 PNG（試做版）</button>
 </div>
 <p class="status" id="posterStatus"></p>
 <div class="copy-grid" style="margin-top:14px">
+<div class="copy-card"><h3>前 3 秒鉤子句（5 個）</h3><p class="use">影片開頭／貼文第一句用，先留住人再講賣點。</p><ol class="titles" id="hookList"></ol>
+<button class="btn btn-ghost" data-copy="hooks" type="button">複製鉤子句</button></div>
 <div class="copy-card"><h3>標題候選（5 個）</h3><ol class="titles" id="titleList"></ol>
 <button class="btn btn-ghost" data-copy="titles" type="button">複製標題</button></div>
-<div class="copy-card"><h3>真人分享風</h3><pre id="copyHuman"></pre>
+<div class="copy-card"><h3>PAS 痛點版</h3><p class="use">問題→放大→解法。適合客人已經知道自己有需求、怕踩雷的時候。</p><pre id="copyPas"></pre>
+<button class="btn btn-ghost" data-copy="copyPas" type="button">複製這篇</button></div>
+<div class="copy-card"><h3>AIDA 廣告版</h3><p class="use">注意→興趣→想要→行動。適合新客第一次看到你的廣告。</p><pre id="copyAida"></pre>
+<button class="btn btn-ghost" data-copy="copyAida" type="button">複製這篇</button></div>
+<div class="copy-card"><h3>前後對比版</h3><p class="use">Before→After→Bridge。適合講改變、講為什麼選你。</p><pre id="copyBab"></pre>
+<button class="btn btn-ghost" data-copy="copyBab" type="button">複製這篇</button></div>
+<div class="copy-card"><h3>真人分享版</h3><p class="use">去 AI 味、講具體細節。適合 IG／Threads 日常貼文。</p><pre id="copyHuman"></pre>
 <button class="btn btn-ghost" data-copy="copyHuman" type="button">複製這篇</button></div>
-<div class="copy-card"><h3>促銷風</h3><pre id="copyPromo"></pre>
-<button class="btn btn-ghost" data-copy="copyPromo" type="button">複製這篇</button></div>
-<div class="copy-card"><h3>故事風</h3><pre id="copyStory"></pre>
-<button class="btn btn-ghost" data-copy="copyStory" type="button">複製這篇</button></div>
 </div>
 </section>
 
@@ -806,11 +820,40 @@ document.body.removeChild(ta);
 });
 
 
-/* ---------- 文宣產生器 ----------
-   文案規則參考 0xMulight/human-social-copy（MIT License，
+/* ---------- 文宣產生器（框架版） ----------
+   框架參考 thatrebeccarae/claude-marketing 的 copywriting-frameworks
+   （MIT License）：PAS、AIDA、Before-After-Bridge 結構；
+   真人分享版規則參考 0xMulight/human-social-copy（MIT License，
    Copyright (c) 2026 0xMulight）：去 AI 味、去套話、保留具體資訊。
-   以下規則已改寫成台灣小店版，文案為本機規則模板產生，非 AI 即時生成，
-   也未抄襲原專案範例文案。 */
+   以下文案已改寫成台灣小店版，本機規則產生、非 AI 即時生成，
+   未抄襲原專案範例文案；違規誇大詞自動避開。 */
+var posterHookMode = "original";
+function sanitizeCopy(t){
+  return String(t)
+    .replace(/保證賺錢|穩賺不賠|保證獲利/g, "增加曝光機會")
+    .replace(/100%有效|保證有效|無效退款|療效保證/g, "用心做好")
+    .replace(/全台第一|世界第一|第一名/g, "人氣款")
+    .replace(/最好吃|最好喝|最好用/g, "很受歡迎")
+    .replace(/最便宜/g, "價格實在").replace(/最強|頂級|獨家/g, "精選")
+    .replace(/治癒|根治|減肥保證/g, "照顧");
+}
+function frameworkHooks(d){
+  return {
+    pas: "怕踩雷？先看這家怎麼做",
+    aida: d.hook,
+    bab: "以前靠運氣，現在有依據",
+    human: "老實說，這款真的有差"
+  };
+}
+function hookLines(d){
+  return [
+    d.hook,
+    "還在為" + d.product + "踩雷？先看這家",
+    "第一次來" + d.shop + "，先點" + d.product,
+    d.product + "到底好在哪？30 秒看完",
+    "巷口小店的私藏：" + d.product
+  ].map(sanitizeCopy);
+}
 function cleanPoint(p){ return String(p).replace(/[。！!]+$/,"").trim(); }
 function copyTitles(d){
   return [
@@ -819,7 +862,7 @@ function copyTitles(d){
     "第一次來" + d.shop + "，先點" + d.product,
     d.product + (d.price ? "｜" + d.price : "") + "，錯過可惜",
     "巷口小店的私藏：" + d.product
-  ];
+  ].map(sanitizeCopy);
 }
 function copyTexts(d){
   var pts = d.points.map(cleanPoint);
@@ -828,22 +871,28 @@ function copyTexts(d){
   tags = tags.filter(function(t,i){ return t.length > 1 && tags.indexOf(t) === i; }).join(" ");
   var priceLine = d.price ? "現在" + d.price + "。" : "";
   var ctaLine = d.cta ? d.cta + "。" : "";
-  return {
+  var out = {
+    pas: "想試" + d.product + "，又怕花了錢不合期待？\n" +
+      "買之前看不到做法、問不到細節，只能靠運氣，踩雷一次就不想再試新店。\n" +
+      d.shop + "把做法寫清楚：" + pts[0] + "；" + pts[1] + "；" + pts[2] + "。\n" +
+      priceLine + ctaLine + "先看懂，再決定要不要來。\n\n" + tags,
+    aida: d.hook + "\n" +
+      d.shop + "的" + d.product + "，" + pts[0] + "。\n" +
+      pts[1] + "，" + pts[2] + "，這些細節吃過、用過就知道差別。\n" +
+      (d.price ? "🎁 " + d.price + "\n" : "") +
+      (d.cta ? "📍 " + d.cta + "\n" : "") +
+      "今天就來試一次。\n\n" + tags,
+    bab: "以前想找" + d.product + "，只能看照片猜、靠運氣選。\n" +
+      "現在來" + d.shop + "：" + pts[0] + "，" + pts[1] + "，" + pts[2] + "，每一步都講得清楚。\n" +
+      "中間的差別，就是我們把小事做仔細。\n" +
+      priceLine + ctaLine + "歡迎來比較看看。\n\n" + tags,
     human: "老實說，" + d.shop + "這款" + d.product + "我本來沒抱太大期待。\n" +
       "結果" + pts[0] + "，這點真的有差。\n" +
       pts[1] + "，" + pts[2] + "。\n" +
-      priceLine + ctaLine + "有經過可以試試，不用特地跑一趟。\n\n" + tags,
-    promo: d.hook + "\n" +
-      d.shop + "｜" + d.product + "\n" +
-      pts.map(function(p){ return "✔ " + p; }).join("\n") + "\n" +
-      (d.price ? "🎁 " + d.price + "\n" : "") +
-      (d.cta ? "📍 " + d.cta + "\n" : "") +
-      "數量有限，賣完就沒了。\n\n" + tags,
-    story: "開" + d.shop + "到現在，最常被問的就是" + d.product + "。\n" +
-      "我們堅持" + pts[0] + "，因為自己也要吃、用得安心。\n" +
-      pts[1] + "，" + pts[2] + "，這些小事慢慢累積，就變成客人一直回來的原因。\n" +
-      priceLine + ctaLine + "謝謝每一位老客人，也歡迎新朋友來坐坐。\n\n" + tags
+      priceLine + ctaLine + "有經過可以試試，不用特地跑一趟。\n\n" + tags
   };
+  Object.keys(out).forEach(function(k){ out[k] = sanitizeCopy(out[k]); });
+  return out;
 }
 function drawPoster(){
   var c = $("poster"), g = c.getContext("2d"), d = inputs(), th = state.theme;
@@ -897,10 +946,12 @@ function drawPoster(){
   g.fillStyle = th.a; g.beginPath(); g.roundRect(64, y-58, 16, 330, 8); g.fill();
   g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 18;
   g.font = "900 96px 'Noto Sans TC',sans-serif";
+  var headline = posterHookMode === "original" ? d.hook
+    : sanitizeCopy(frameworkHooks(d)[posterHookMode] || d.hook);
   var lines = [], cur = "";
-  for(var j=0;j<d.hook.length;j++){
-    if(g.measureText(cur + d.hook[j]).width > PW-220 && cur){ lines.push(cur); cur = d.hook[j]; }
-    else cur += d.hook[j];
+  for(var j=0;j<headline.length;j++){
+    if(g.measureText(cur + headline[j]).width > PW-220 && cur){ lines.push(cur); cur = headline[j]; }
+    else cur += headline[j];
   }
   if(cur) lines.push(cur);
   lines.slice(0,2).forEach(function(ln,i){ g.fillText(ln, 110, y + i*118); });
@@ -922,14 +973,26 @@ function drawPoster(){
   g.restore();
 }
 function refreshCopy(){
-  var d = inputs(), texts = copyTexts(d), titles = copyTitles(d);
+  var d = inputs(), texts = copyTexts(d), titles = copyTitles(d), hooks = hookLines(d);
+  $("hookList").innerHTML = hooks.map(function(t){
+    return "<li>" + escapeHtml(t) + "</li>"; }).join("");
   $("titleList").innerHTML = titles.map(function(t){
     return "<li>" + escapeHtml(t) + "</li>"; }).join("");
+  $("copyPas").textContent = texts.pas;
+  $("copyAida").textContent = texts.aida;
+  $("copyBab").textContent = texts.bab;
   $("copyHuman").textContent = texts.human;
-  $("copyPromo").textContent = texts.promo;
-  $("copyStory").textContent = texts.story;
   drawPoster();
 }
+Array.prototype.forEach.call(document.querySelectorAll("[data-poster-hook]"), function(btn){
+  btn.addEventListener("click", function(){
+    posterHookMode = btn.getAttribute("data-poster-hook");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-poster-hook]"), function(b){
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+    drawPoster();
+    $("posterStatus").textContent = "海報大標已切換，試做版浮水印固定不變。";
+  });
+});
 $("posterBtn").addEventListener("click", function(){
   refreshCopy();
   $("posterStatus").textContent = "海報與文案已依目前輸入重新產生。";
@@ -945,7 +1008,8 @@ $("posterDl").addEventListener("click", function(){
 Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function(btn){
   btn.addEventListener("click", function(){
     var key = btn.getAttribute("data-copy");
-    var text = key === "titles" ? copyTitles(inputs()).join("\n") : $(key).textContent;
+    var text = key === "titles" ? copyTitles(inputs()).join("\n")
+      : key === "hooks" ? hookLines(inputs()).join("\n") : $(key).textContent;
     function done(){ $("posterStatus").textContent = "已複製，貼到 IG／Threads 就能發。"; }
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(done, function(){});
