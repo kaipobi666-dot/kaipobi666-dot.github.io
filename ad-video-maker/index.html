@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>小店廣告影片產生器</title>
+<title>小店廣告影片產生器</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ff5a3c"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="小波快剪">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
 <style>
@@ -1027,5 +1027,5 @@ refreshChips();
 refreshAll();
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ drawFrame(0.6);});
 </script>
-</body>
+<button id="pwa-install" style="display:none;position:fixed;right:16px;bottom:16px;z-index:99;background:#ff5a3c;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:700">安裝小波快剪到主畫面</button><script>let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;document.getElementById('pwa-install').style.display='block'});document.getElementById('pwa-install').onclick=async()=>{if(dp){dp.prompt();await dp.userChoice;dp=null}};if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body>
 </html>
