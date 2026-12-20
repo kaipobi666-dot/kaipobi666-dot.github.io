@@ -69,7 +69,7 @@
     <div id="bossWrap"><div id="bossName">👹 惡魔王</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
   </div>
   <div id="roomBanner"></div>
-  <div id="hint">👆 拖曳移動 · 放開停下自動彈射</div>
+  <div id="hint">👆 拖曳移動 · 移動中也會自動彈射</div>
 
   <!-- 首頁 -->
   <div class="panel show" id="homePanel">
@@ -77,9 +77,9 @@
     <h1>稻草人彈弓<br>守農場</h1>
     <p style="margin-top:8px">血月之下，幽靈、骷髏、惡魔爬進農場。<br>你是守田的稻草人，彈藥有限，守住 10 塊田——活下去。</p>
     <div class="feat">
-      🎯 <b>移動時不能射擊</b>，停下才自動拉彈弓<br>
+      🎯 <b>移動中也能射擊</b>，邊走位邊自動拉彈弓<br>
       🪨 彈藥 <b>12 發</b>，打完自動換彈（換彈時不能射）<br>
-      🌈 彈藥走<b>拋物線弧線</b>飛越柵欄落下<br>
+      🎯 彈藥<b>直射預判</b>怪物走位，直線命中<br>
       🌽 升級三選一：玉米散射、南瓜爆裂、蜂窩追蹤…<br>
       👹 第 10 房挑戰惡魔王
     </div>
@@ -149,20 +149,21 @@ const G={
   room:1, maxRoom:10, kills:0, seeds:0, time:0,
   player:null, enemies:[], projs:[], eprojs:[], parts:[], texts:[], gems:[], decoys:[],
   gateOpen:false, revived:false, doubled:false, shake:0,
-  stats:{shots:0,shotsWhileMoving:0,hits:0},
+  stats:{shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0},
 };
 function newPlayer(){return{x:W/2,y:H-145,r:15,hp:100,maxHp:100,lv:1,xp:0,xpNeed:5,
   speed:228,dmg:14,fireRate:1.6, // 每秒發數
   moving:false,face:1,fireCd:0,invuln:0,slingAnim:0,ammo:12,maxAmmo:12,reloadT:0,
   upgrades:{}, // id -> 層數
-  corn:0,pumpkin:0,bee:0,chili:0,melon:0,decoyLv:0,decoyCd:0};}
+  corn:0,pumpkin:0,bee:0,split:0,chili:0,melon:0,decoyLv:0,decoyCd:0};}
 G.player=newPlayer();
 
 // ---------- 升級池（9 種以上，選了真的生效） ----------
 const UPGRADES=[
  {id:'corn', ico:'🌽',name:'玉米散射',desc:'每發多射 1 顆玉米粒，自動分散打不同敵人',apply:p=>{p.corn++;}},
- {id:'pumpkin',ico:'🎃',name:'南瓜爆裂',desc:'彈藥落地爆炸，範圍傷害周圍敵人（範圍+18）',apply:p=>{p.pumpkin++;}},
- {id:'bee',  ico:'🐝',name:'蜂窩追蹤',desc:'彈藥在空中自動轉彎追蹤敵人，幾乎必中',apply:p=>{p.bee++;}},
+ {id:'pumpkin',ico:'🎃',name:'南瓜爆裂',desc:'命中時爆炸，範圍傷害周圍敵人（範圍+18）',apply:p=>{p.pumpkin++;}},
+ {id:'bee',  ico:'🐝',name:'蜂窩追蹤',desc:'副技能：彈藥自動轉彎追蹤敵人，幾乎必中（基礎直射沒有追蹤）',apply:p=>{p.bee++;}},
+ {id:'split',ico:'🔱',name:'分裂彈',desc:'副技能：命中時分裂 2 顆子彈打附近敵人（50% 傷害，每層 +1 顆）',apply:p=>{p.split++;}},
  {id:'chili',ico:'🌶️',name:'辣椒燃燒',desc:'命中後敵人持續燃燒 3 秒，每秒掉血',apply:p=>{p.chili++;}},
  {id:'melon',ico:'🍉',name:'西瓜重砲',desc:'彈藥變大顆西瓜，傷害 +60%（射速略降）',apply:p=>{p.melon++;p.dmg*=1.6;p.fireRate*=0.92;}},
  {id:'decoy',ico:'🧑‍🌾',name:'稻草分身',desc:'定期立一個假稻草人嘲諷敵人，替你擋刀',apply:p=>{p.decoyLv++;}},
@@ -174,10 +175,10 @@ const UPGRADES=[
 
 // ---------- 敵人定義（定位/血/速不同） ----------
 const ETYPES={
-  ghost:   {hp:30, speed:88, r:13,dmg:9, xp:1,seed:2,label:'幽靈'},   // 飄移穿梭衝刺
-  skeleton:{hp:105,speed:50, r:17,dmg:18,xp:3,seed:5,label:'骷髏'},   // 坦、骨刀衝撞
-  demon:   {hp:64, speed:60, r:15,dmg:11,xp:2,seed:5,label:'惡魔'},   // 遠程火球
-  boss:    {hp:1100,speed:42,r:34,dmg:24,xp:20,seed:80,label:'惡魔王'},
+  ghost:   {hp:30, speed:62, r:13,dmg:9, xp:1,seed:2,label:'幽靈'},   // 飄移穿梭衝刺
+  skeleton:{hp:105,speed:38, r:17,dmg:18,xp:3,seed:5,label:'骷髏'},   // 坦、骨刀衝撞
+  demon:   {hp:64, speed:44, r:15,dmg:11,xp:2,seed:5,label:'惡魔'},   // 遠程火球
+  boss:    {hp:1100,speed:32,r:34,dmg:24,xp:20,seed:80,label:'惡魔王'},
 };
 function spawnRoom(room){
   G.enemies=[];G.projs=[];G.eprojs=[];G.gateOpen=false;
@@ -217,7 +218,7 @@ cv.addEventListener('pointermove',e=>{if(!joy)return;const p=ptrPos(e);joy.x=p.x
 const endJoy=()=>{joy=null;};
 cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
 
-// ---------- 射擊：停下才射，拋物線弧線彈道 ----------
+// ---------- 射擊：移動中也能射，直射預判彈道（基礎不追蹤） ----------
 function nearestEnemy(from,exclude){
   let best=null,bd=1e9;
   for(const e of G.enemies){if(exclude&&exclude.has(e))continue;
@@ -227,7 +228,6 @@ function nearestEnemy(from,exclude){
 function ammoName(p){return p.melon>0?'🍉 西瓜':p.pumpkin>0?'🎃 南瓜':p.chili>0?'🌶️ 辣椒':'🪨 石子';}
 function fire(){
   const p=G.player;
-  if(p.moving){G.stats.shotsWhileMoving++;return;} // 保險：移動中絕不射
   if(p.reloadT>0||p.ammo<=0)return; // 換彈中 / 沒彈藥不射
   const targets=new Set();
   const count=1+p.corn;
@@ -235,30 +235,62 @@ function fire(){
   for(let i=0;i<count;i++){
     const t=nearestEnemy(p,targets)||nearestEnemy(p,null);
     if(!t)break; targets.add(t);
-    // 預判落點（蜂窩追蹤會在空中修正）
-    const flight=clamp(dist(p,t)/330,0.45,1.05); // 飛行時間（秒）
-    const lead=p.bee>0?0:0.55;
-    const tx=t.x+(t.vx||0)*flight*lead+rand(-6,6), ty=t.y+(t.vy||0)*flight*lead+rand(-6,6);
-    G.projs.push({sx:p.x+10*p.face,sy:p.y-27,x:p.x+10*p.face,y:p.y-27,z:0,
-      tx,ty,t:0,dur:flight,target:t,arc:72+dist(p,t)*0.18, // 弧高：明顯拋物線
+    // 直射預判：依怪物目前速度算攔截點，彈體走直線、不追蹤不轉彎
+    const sx=p.x+10*p.face,sy=p.y-27;
+    const spd=560; // 基礎直射彈速快，怪物來不及走出彈道
+    // 解攔截：|t+v*τ - s| = spd*τ，取最小正根；無解就打現在位置
+    const rx=t.x-sx,ry=t.y-sy,vx=t.vx||0,vy=t.vy||0;
+    const A=vx*vx+vy*vy-spd*spd,B=2*(rx*vx+ry*vy),C=rx*rx+ry*ry;
+    let tau=dist(p,t)/spd;
+    const disc=B*B-4*A*C;
+    if(disc>=0&&Math.abs(A)>1){const sq=Math.sqrt(disc);
+      const t1=(-B-sq)/(2*A),t2=(-B+sq)/(2*A);
+      const cand=[t1,t2].filter(v=>v>0.02&&v<2).sort((a,b)=>a-b);
+      if(cand.length)tau=cand[0];}
+    const tx=t.x+vx*tau,ty=t.y+vy*tau; // 預判點（無隨機偏移）
+    const dx=tx-sx,dy=ty-sy,d=Math.hypot(dx,dy)||1;
+    G.projs.push({sx,sy,x:sx,y:sy,px:sx,py:sy,
+      vx:dx/d*spd,vy:dy/d*spd,spd,homing:p.bee>0,gen:0,tx,ty,t:0,life:1.4,target:t,
       dmg:p.dmg,kind:p.melon>0?'melon':(p.pumpkin>0?'pumpkin':(p.chili>0?'chili':'stone'))});
     fired++;
   }
-  if(fired){G.stats.shots+=fired;p.ammo--;p.slingAnim=1;updateHud();p.face=(nearestEnemy(p,null)||p).x>=p.x?1:-1;}
+  if(fired){G.stats.shots+=fired;if(p.moving)G.stats.shotsWhileMoving+=fired;p.ammo--;p.slingAnim=1;updateHud();p.face=(nearestEnemy(p,null)||p).x>=p.x?1:-1;}
 }
 function explode(pr){
   const p=G.player;
   const aoe=26+p.pumpkin*18+(p.melon>0?14:0);
-  burst(pr.tx,pr.ty,pr.kind==='chili'?'#ff5a2a':pr.kind==='pumpkin'?'#ff8c1a':'#d8c9a3',10+p.pumpkin*4);
+  burst(pr.x,pr.y,pr.kind==='chili'?'#ff5a2a':pr.kind==='pumpkin'?'#ff8c1a':'#d8c9a3',10+p.pumpkin*4);
   let hitAny=false;
   for(const e of[...G.enemies]){
-    const rr=aoe+e.r*0.6;if(dist2(e.x,e.y,pr.tx,pr.ty)<=rr*rr){
+    const rr=aoe+e.r*0.6;if(dist2(e.x,e.y,pr.x,pr.y)<=rr*rr){
       hitAny=true;
       damageEnemy(e,pr.dmg);
       if(p.chili>0&&e.hp>0){e.burn=3;e.burnDps=4+p.chili*4;}
     }
   }
-  if(hitAny)G.stats.hits++;
+  if(hitAny){if(pr.gen>0)G.stats.subHits++;else G.stats.hits++;}
+  // 副技能分裂：主彈命中後分裂子彈（子彈不再分裂，避免無限增殖）
+  if(hitAny&&pr.gen===0&&p.split>0){
+    const n=1+p.split,used=new Set(pr.hitEnemy?[pr.hitEnemy]:[]);
+    for(let i=0;i<n;i++){
+      const t=nearestEnemy(pr,used);if(t)used.add(t);
+      const spd=500;let vx,vy;
+      if(t){ // 直射預判子彈目標（有蜂窩追蹤副技能才轉彎）
+        const rx=t.x-pr.x,ry=t.y-pr.y,tvx=t.vx||0,tvy=t.vy||0;
+        const A=tvx*tvx+tvy*tvy-spd*spd,B=2*(rx*tvx+ry*tvy),C=rx*rx+ry*ry;
+        let tau=Math.hypot(rx,ry)/spd;const disc=B*B-4*A*C;
+        if(disc>=0&&Math.abs(A)>1){const sq=Math.sqrt(disc);
+          const cand=[(-B-sq)/(2*A),(-B+sq)/(2*A)].filter(v=>v>0.02&&v<2).sort((a,b)=>a-b);
+          if(cand.length)tau=cand[0];}
+        const dx=t.x+tvx*tau-pr.x,dy=t.y+tvy*tau-pr.y,d=Math.hypot(dx,dy)||1;
+        vx=dx/d*spd;vy=dy/d*spd;
+      }else{const a=Math.atan2(pr.vy,pr.vx)+(i-(n-1)/2)*0.7;vx=Math.cos(a)*spd;vy=Math.sin(a)*spd;}
+      (G._spawnQueue=G._spawnQueue||[]).push({sx:pr.x,sy:pr.y,x:pr.x,y:pr.y,px:pr.x,py:pr.y,
+        vx,vy,spd,homing:p.bee>0,gen:1,tx:pr.x,ty:pr.y,t:0,life:0.9,target:t,
+        dmg:pr.dmg*0.5,kind:pr.kind});
+      G.stats.subShots++;
+    }
+  }
 }
 function damageEnemy(e,dmg){
   e.hp-=dmg;e.flash=0.12;e.hitT=1;
@@ -310,17 +342,17 @@ function update(dt){
       p.moving=true;p.face=dx>=0?1:-1;
     }
   }
-  const hint=p.moving?'🚶 移動中不射擊 — 放開停下！':
-    (p.reloadT>0?'🪨 換彈中… 移動躲避！':G.gateOpen?'🚪 走到上方鐵門進下一房':'🎯 停下射擊中 — 拖曳移動躲避');
+  const hint=p.reloadT>0?'🪨 換彈中… 移動躲避！':
+    G.gateOpen?'🚪 走到上方鐵門進下一房':'🎯 邊移動邊射擊 — 拖曳走位躲避';
   if(hint!==update._hint){update._hint=hint;$('hint').textContent=hint;}
 
   // 換彈：打完 12 發自動換彈 1.2 秒，期間不能射
   if(p.reloadT>0){p.reloadT-=dt;
     if(p.reloadT<=0){p.ammo=p.maxAmmo;addText(p.x,p.y-82,'換彈完成','#ffb3a7');updateHud();}}
   else if(p.ammo<=0){p.reloadT=1.2;addText(p.x,p.y-82,'換彈中…','#ff5040');updateHud();}
-  // 停下才自動射擊
+  // 自動射擊（移動中也可以射）
   p.fireCd-=dt;
-  if(!p.moving&&G.enemies.length&&p.fireCd<=0&&p.reloadT<=0&&p.ammo>0){fire();p.fireCd=1/p.fireRate;}
+  if(G.enemies.length&&p.fireCd<=0&&p.reloadT<=0&&p.ammo>0){fire();p.fireCd=1/p.fireRate;}
 
   // 稻草分身嘲諷
   if(p.decoyLv>0){p.decoyCd-=dt;
@@ -330,19 +362,25 @@ function update(dt){
   for(const d of G.decoys)d.life-=dt;
   G.decoys=G.decoys.filter(d=>d.life>0&&d.hp>0);
 
-  // 彈藥：拋物線飛行
+  // 彈藥：直線飛行（不追蹤），線段碰撞避免高速穿怪
   for(const pr of G.projs){
-    pr.t+=dt/pr.dur;
-    if(p.bee>0&&pr.target&&!pr.target.dead){ // 蜂窩追蹤：空中轉彎
-      pr.tx+=(pr.target.x-pr.tx)*Math.min(1,dt*7);
-      pr.ty+=(pr.target.y-pr.ty)*Math.min(1,dt*7);}
-    const t=Math.min(1,pr.t);
-    pr.x=pr.sx+(pr.tx-pr.sx)*t;
-    pr.y=pr.sy+(pr.ty-pr.sy)*t;
-    pr.z=Math.sin(t*Math.PI)*pr.arc; // 拋物線高度
-    if(pr.t>=1&&!pr.done){pr.done=true;explode(pr);}
+    pr.t+=dt;pr.px=pr.x;pr.py=pr.y;
+    if(pr.homing&&pr.target&&!pr.target.dead){ // 只有三選一蜂窩追蹤才轉彎，基礎直射不追蹤
+      const dx=pr.target.x-pr.x,dy=pr.target.y-pr.y,d=Math.hypot(dx,dy)||1;
+      const turn=Math.min(1,dt*6);
+      pr.vx+=(dx/d*pr.spd-pr.vx)*turn;pr.vy+=(dy/d*pr.spd-pr.vy)*turn;
+      const vd=Math.hypot(pr.vx,pr.vy)||1;pr.vx=pr.vx/vd*pr.spd;pr.vy=pr.vy/vd*pr.spd;}
+    pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;
+    // 線段-圓碰撞：上一幀到這一幀的路徑掃過怪物就命中
+    for(const e of G.enemies){if(e.dead)continue;
+      const abx=pr.x-pr.px,aby=pr.y-pr.py;
+      const tt=clamp(((e.x-pr.px)*abx+(e.y-pr.py)*aby)/((abx*abx+aby*aby)||1),0,1);
+      const cx=pr.px+abx*tt,cy=pr.py+aby*tt,rr=e.r+9;
+      if(dist2(e.x,e.y,cx,cy)<=rr*rr){pr.x=cx;pr.y=cy;pr.hitEnemy=e;pr.done=true;explode(pr);break;}}
+    if(!pr.done&&(pr.t>=pr.life||pr.x<-30||pr.x>W+30||pr.y<80||pr.y>H+30))pr.done=true; // 飛出畫面消失（未命中）
   }
   G.projs=G.projs.filter(pr=>!pr.done);
+  if(G._spawnQueue&&G._spawnQueue.length){G.projs.push(...G._spawnQueue);G._spawnQueue=[];}
 
   // 敵人 AI
   const taunt=G.decoys[0]||null;
@@ -358,7 +396,7 @@ function update(dt){
     if(e.type==='ghost'){ // 穿梭：蓄力→加速衝
       e.stateT-=dt;
       if(e.state==='chase'&&d<230&&e.stateT<=0){e.state='dive';e.stateT=0.55;e.dvx=dx/d;e.dvy=dy/d;}
-      else if(e.state==='dive'){e.vx=e.dvx*300;e.vy=e.dvy*300;
+      else if(e.state==='dive'){e.vx=e.dvx*185;e.vy=e.dvy*185;
         if(e.stateT<=0){e.state='chase';e.stateT=rand(1.2,2);}}
       else{e.vx=dx/d*e.speed;e.vy=dy/d*e.speed;}
     }else if(e.type==='skeleton'){ // 衝撞：停頓瞄準→直線衝
@@ -366,7 +404,7 @@ function update(dt){
       if(e.state==='chase'&&d<270&&e.stateT<=0){e.state='aim';e.stateT=0.6;}
       else if(e.state==='aim'){e.dvx=dx/d;e.dvy=dy/d;
         if(e.stateT<=0){e.state='charge';e.stateT=0.65;}}
-      else if(e.state==='charge'){e.vx=e.dvx*330;e.vy=e.dvy*330;
+      else if(e.state==='charge'){e.vx=e.dvx*205;e.vy=e.dvy*205;
         if(e.stateT<=0){e.state='chase';e.stateT=rand(1.4,2.2);}}
       else{e.vx=dx/d*e.speed;e.vy=dy/d*e.speed;}
     }else if(e.type==='demon'){ // 遠程：保持距離丟火球
@@ -375,17 +413,17 @@ function update(dt){
       else{e.vx=-dy/d*e.speed*0.6;e.vy=dx/d*e.speed*0.6;}
       e.shootCd-=dt;
       if(e.shootCd<=0&&!taunt){e.shootCd=rand(2,2.8);
-        G.eprojs.push({x:e.x,y:e.y-14,vx:dx/d*215,vy:dy/d*215,r:7,dmg:e.dmg,color:'#ff5a2a'});}
+        G.eprojs.push({x:e.x,y:e.y-14,vx:dx/d*175,vy:dy/d*175,r:7,dmg:e.dmg,color:'#ff5a2a'});}
     }else if(e.type==='boss'){
       e.stateT-=dt;e.shootCd-=dt;
       if(e.state==='chase'&&d<300&&e.stateT<=0){e.state='dive';e.stateT=0.7;e.dvx=dx/d;e.dvy=dy/d;}
-      else if(e.state==='dive'){e.vx=e.dvx*265;e.vy=e.dvy*265;
+      else if(e.state==='dive'){e.vx=e.dvx*175;e.vy=e.dvy*175;
         if(e.stateT<=0){e.state='chase';e.stateT=rand(1.6,2.4);}}
       else{e.vx=dx/d*e.speed;e.vy=dy/d*e.speed;}
       if(e.shootCd<=0){e.shootCd=e.hp<e.maxHp*0.5?2.2:3; // 放射地獄火
         const n=e.hp<e.maxHp*0.5?14:10;
         for(let i=0;i<n;i++){const a=i/n*6.283+e.t;
-          G.eprojs.push({x:e.x,y:e.y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,r:8,dmg:12,color:'#ff3d2a'});}
+          G.eprojs.push({x:e.x,y:e.y,vx:Math.cos(a)*125,vy:Math.sin(a)*125,r:8,dmg:12,color:'#ff3d2a'});}
         addText(e.x,e.y-80,'地獄火放射！','#ff9a3d');}
     }else{ // 保底：飄移直撲
       const wob=Math.sin(e.t*9+e.seedPhase)*0.5;
@@ -506,7 +544,7 @@ function endGame(win){
 function startGame(){
   G.room=1;G.kills=0;G.seeds=0;G.time=0;G.revived=false;G.doubled=false;
   G.player=newPlayer();G.parts=[];G.texts=[];G.gems=[];G.decoys=[];
-  G.stats={shots:0,shotsWhileMoving:0,hits:0};
+  G.stats={shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0};
   ['homePanel','endPanel','deadPanel','levelPanel'].forEach(id=>$(id).classList.remove('show'));
   G.state='playing';spawnRoom(1);updateHud();
 }
@@ -780,28 +818,19 @@ function drawPlayer(){
   ctx.strokeStyle='#c94f4f';ctx.lineWidth=3;
   ctx.beginPath();ctx.moveTo(f1x,f1y-6);ctx.lineTo(px,py);ctx.lineTo(f2x,f2y-6);ctx.stroke();
   ctx.fillStyle='#8a8a8a';ctx.beginPath();ctx.arc(px,py,5,0,6.29);ctx.fill(); // 待發石子
-  // 狀態圈：移動=紅叉提示、停下=綠圈
+  // 狀態圈
   ctx.strokeStyle=p.moving?'#ff3b30':'#d8c9a3';ctx.lineWidth=3;
   ctx.beginPath();ctx.ellipse(p.x,p.y+3,21,7,0,0,6.29);ctx.stroke();
-  if(p.moving){ctx.fillStyle='#ff5a4e';ctx.font='900 15px sans-serif';ctx.textAlign='center';
-    ctx.strokeStyle='#000a';ctx.lineWidth=3;
-    ctx.strokeText('移動中不射擊',p.x,p.y-86);ctx.fillText('移動中不射擊',p.x,p.y-86);}
 }
 function drawProjs(){
   for(const pr of G.projs){
-    // 落點標記 + 影子（弧線感）
-    ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;ctx.setLineDash([4,4]);
-    ctx.beginPath();ctx.ellipse(pr.tx,pr.ty,15,6,0,0,6.29);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle='#00000044';ctx.beginPath();
-    ctx.ellipse(pr.x,pr.y,7,3,0,0,6.29);ctx.fill();
-    // 弧線軌跡點
-    ctx.fillStyle='#ffffffaa';
-    for(let i=1;i<=4;i++){const t=Math.max(0,pr.t-i*0.06);
-      const tx=pr.sx+(pr.tx-pr.sx)*t,ty=pr.sy+(pr.ty-pr.sy)*t-Math.sin(t*Math.PI)*pr.arc;
-      ctx.beginPath();ctx.arc(tx,ty,2.4,0,6.29);ctx.fill();}
-    // 彈體（依高度放大）
-    const s=0.82+pr.z/240,by=pr.y-pr.z;
-    ctx.save();ctx.translate(pr.x,by);ctx.scale(s,s);ctx.rotate(pr.t*9);
+    // 直射拖尾：沿速度反方向的直線殘影
+    const d=Math.hypot(pr.vx,pr.vy)||1,ux=pr.vx/d,uy=pr.vy/d;
+    ctx.strokeStyle='#ffffff99';ctx.lineWidth=3;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(pr.x-ux*26,pr.y-uy*26);ctx.lineTo(pr.x,pr.y);ctx.stroke();
+    ctx.strokeStyle='#ffd94d66';ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(pr.x-ux*14,pr.y-uy*14);ctx.lineTo(pr.x,pr.y);ctx.stroke();
+    ctx.save();ctx.translate(pr.x,pr.y);ctx.rotate(Math.atan2(pr.vy,pr.vx));if(pr.gen>0)ctx.scale(.68,.68);
     if(pr.kind==='melon'){ctx.fillStyle='#2e9e4f';ctx.beginPath();ctx.ellipse(0,0,13,10,0,0,6.29);ctx.fill();
       ctx.strokeStyle='#1c6b33';ctx.lineWidth=2.5;
       for(const o of[-6,0,6]){ctx.beginPath();ctx.ellipse(o,0,3.5,10,0,0,6.29);ctx.stroke();}}
@@ -810,7 +839,7 @@ function drawProjs(){
       for(const o of[-5,0,5]){ctx.beginPath();ctx.ellipse(o,0,3,9,0,0,6.29);ctx.stroke();}
       ctx.fillStyle='#3e7a24';ctx.fillRect(-2,-13,4,5);}
     else if(pr.kind==='chili'){ctx.fillStyle='#e02a1e';ctx.beginPath();
-      ctx.ellipse(0,0,11,4.5,0.6,0,6.29);ctx.fill();
+      ctx.ellipse(0,0,11,4.5,0,0,6.29);ctx.fill();
       ctx.fillStyle='#3e7a24';ctx.beginPath();ctx.arc(-8,-4,3.5,0,6.29);ctx.fill();}
     else{ctx.fillStyle='#9a9a9a';ctx.beginPath();ctx.arc(0,0,7,0,6.29);ctx.fill();
       ctx.fillStyle='#c8c8c8';ctx.beginPath();ctx.arc(-2,-2,3,0,6.29);ctx.fill();}
