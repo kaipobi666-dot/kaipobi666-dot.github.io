@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>稻草人彈弓守農場（原型）</title>
+<title>稻草人彈弓傳奇</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{background:#050505;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow:hidden}
@@ -12,7 +12,7 @@
   /* HUD */
   #hud{position:absolute;top:0;left:0;right:0;padding:8px 10px 8px;background:linear-gradient(#000000dd,#00000088 70%,#0000);color:#e8dcc8;pointer-events:none;z-index:5;border-bottom:1px solid #7a0d1255}
   #hudRow{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;text-shadow:0 1px 2px #000}
-  .pill{background:#120607cc;border:1px solid #8a1a20;border-radius:4px;padding:3px 8px;color:#f0e2cc;letter-spacing:.5px}
+  .pill{background:linear-gradient(#241016e6,#120607e6);box-shadow:inset 0 1px 0 #ffffff22,0 2px 6px #0009;border:1px solid #8a1a20;border-radius:4px;padding:3px 8px;color:#f0e2cc;letter-spacing:.5px}
   #ammoPill{color:#ffb3a7;border-color:#c22e3e;font-variant-numeric:tabular-nums}
   #ammoPill.low{color:#ff3b30;animation:ammoBlink .5s infinite alternate}
   @keyframes ammoBlink{from{opacity:1}to{opacity:.45}}
@@ -25,8 +25,8 @@
   #bossName{text-align:center;font-size:13px;font-weight:900;letter-spacing:3px;color:#ff5040;text-shadow:0 0 8px #c8102e,0 1px 3px #000}
   #bossBarWrap{height:12px;background:#140405;border:1px solid #c22e3e;border-radius:2px;overflow:hidden}
   #bossBar{height:100%;width:100%;background:repeating-linear-gradient(90deg,#e01e2e 0 18px,#6e0a10 18px 20px)}
-  #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;background:#0d0406dd;color:#e8c9b0;font-size:13px;font-weight:800;letter-spacing:1px;padding:7px 16px;border-radius:4px;pointer-events:none;white-space:nowrap;border:1px solid #8a1a20}
-  #roomBanner{position:absolute;top:128px;left:0;right:0;text-align:center;z-index:6;color:#f3e3d3;font-size:30px;font-weight:900;letter-spacing:4px;text-shadow:0 0 18px #c8102e,0 2px 8px #000;pointer-events:none;opacity:0;transition:opacity .3s}
+  #hint{box-shadow:0 4px 14px #000c,inset 0 1px 0 #ffffff22;position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;background:#0d0406dd;color:#e8c9b0;font-size:13px;font-weight:800;letter-spacing:1px;padding:7px 16px;border-radius:4px;pointer-events:none;white-space:nowrap;border:1px solid #8a1a20}
+  #roomBanner{transform:scale(.8);transition:opacity .3s,transform .45s cubic-bezier(.2,1.6,.4,1);position:absolute;top:128px;left:0;right:0;text-align:center;z-index:6;color:#f3e3d3;font-size:30px;font-weight:900;letter-spacing:4px;text-shadow:0 0 18px #c8102e,0 2px 8px #000;pointer-events:none;opacity:0;transition:opacity .3s}
   /* Panels */
   .panel{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,#2a0a0eee,#070304f2 70%);color:#e8dcc8;text-align:center}
   .panel.show{display:flex}
@@ -40,7 +40,7 @@
   .tag{font-size:12px;background:#12060799;border:1px dashed #8a1a20;border-radius:4px;padding:5px 10px;margin-top:14px;color:#a88f7a}
   #cards{display:flex;flex-direction:column;gap:12px;width:100%;margin-top:14px}
   .card{background:linear-gradient(#1e0d10,#120607);color:#e8dcc8;border:1px solid #8a1a20;border-left:4px solid #c8102e;border-radius:4px;padding:13px 16px;text-align:left;cursor:pointer;display:flex;gap:13px;align-items:center;box-shadow:0 4px 14px #000c}
-  .card:active{transform:scale(.98)}
+  .card{animation:cardIn .45s cubic-bezier(.2,1.4,.4,1) both}.card:nth-child(2){animation-delay:.07s}.card:nth-child(3){animation-delay:.14s}@keyframes cardIn{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}.card:active{transform:scale(.98)}
   .card .ico{font-size:36px;width:52px;height:52px;flex:0 0 52px;background:#0a0506;border-radius:4px;display:flex;align-items:center;justify-content:center;border:1px solid #5e141a}
   .card b{font-size:18px;display:block}
   .card span{font-size:13.5px;color:#b39d85;line-height:1.45;display:block}
@@ -131,11 +131,17 @@
 <script>
 "use strict";
 const W=390,H=844;
-const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{alpha:false});
+let quality=0,frameEma=16; // 0高 1中 2低，依幀時自動降霧/粒子
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const dist2=(x1,y1,x2,y2)=>{const dx=x1-x2,dy=y1-y2;return dx*dx+dy*dy;};
 const rand=(a,b)=>a+Math.random()*(b-a);
+// cinetic 動畫曲線（MIT 概念移植）：outCubic/outBack/inOut
+const easeOutCubic=t=>1-Math.pow(1-t,3);
+const easeOutBack=t=>{const c=1.70158;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2);};
+const easeInOut=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 
 // ---------- 遊戲狀態 ----------
 const G={
@@ -179,7 +185,7 @@ function spawnRoom(room){
   const add=(type,x,y)=>{const b=ETYPES[type];
     G.enemies.push({type,x,y,r:b.r,hp:b.hp*scale,maxHp:b.hp*scale,speed:b.speed*rand(.9,1.1),
       dmg:b.dmg,xp:b.xp,seed:b.seed,t:rand(0,9),state:'chase',stateT:0,vx:0,vy:0,
-      burn:0,burnDps:0,shootCd:rand(1.2,2.4),flash:0,seedPhase:rand(0,6)});};
+      burn:0,burnDps:0,shootCd:rand(1.2,2.4),flash:0,seedPhase:rand(0,6),spawnT:0,hitT:0});};
   if(room===G.maxRoom){
     add('boss',W/2,215);
     banner('👹 惡魔王 來了！');
@@ -198,8 +204,8 @@ function spawnRoom(room){
   }
   updateHud();
 }
-function banner(t){const b=$('roomBanner');b.textContent=t;b.style.opacity=1;
-  clearTimeout(banner._t);banner._t=setTimeout(()=>b.style.opacity=0,1400);}
+function banner(t){const b=$('roomBanner');b.textContent=t;b.style.opacity=1;b.style.transform='scale(1)';
+  clearTimeout(banner._t);banner._t=setTimeout(()=>{b.style.opacity=0;b.style.transform='scale(.85)';},1400);}
 
 // ---------- 輸入：一指拖曳（虛擬搖桿） ----------
 let joy=null;
@@ -215,7 +221,7 @@ cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJ
 function nearestEnemy(from,exclude){
   let best=null,bd=1e9;
   for(const e of G.enemies){if(exclude&&exclude.has(e))continue;
-    const d=dist(from,e);if(d<bd){bd=d;best=e;}}
+    const d=dist2(from.x,from.y,e.x,e.y);if(d<bd){bd=d;best=e;}}
   return best;
 }
 function ammoName(p){return p.melon>0?'🍉 西瓜':p.pumpkin>0?'🎃 南瓜':p.chili>0?'🌶️ 辣椒':'🪨 石子';}
@@ -246,7 +252,7 @@ function explode(pr){
   burst(pr.tx,pr.ty,pr.kind==='chili'?'#ff5a2a':pr.kind==='pumpkin'?'#ff8c1a':'#d8c9a3',10+p.pumpkin*4);
   let hitAny=false;
   for(const e of[...G.enemies]){
-    if(Math.hypot(e.x-pr.tx,e.y-pr.ty)<=aoe+e.r*0.6){
+    const rr=aoe+e.r*0.6;if(dist2(e.x,e.y,pr.tx,pr.ty)<=rr*rr){
       hitAny=true;
       damageEnemy(e,pr.dmg);
       if(p.chili>0&&e.hp>0){e.burn=3;e.burnDps=4+p.chili*4;}
@@ -255,7 +261,7 @@ function explode(pr){
   if(hitAny)G.stats.hits++;
 }
 function damageEnemy(e,dmg){
-  e.hp-=dmg;e.flash=0.12;
+  e.hp-=dmg;e.flash=0.12;e.hitT=1;
   addText(e.x,e.y-e.r-8,Math.round(dmg),'#fff');
   if(e.hp<=0&&!e.dead){e.dead=true;G.kills++;G.seeds+=e.seed;
     burst(e.x,e.y,e.type==='boss'?'#ffd94d':'#8a6b3a',e.type==='boss'?46:16);
@@ -273,15 +279,16 @@ function hurtPlayer(dmg){
 }
 
 // ---------- 特效 ----------
-function burst(x,y,color,n){for(let i=0;i<n;i++){const a=rand(0,6.28),s=rand(40,190);
+function burst(x,y,color,n){n=Math.round(n*(quality===2?.35:quality===1?.65:1));for(let i=0;i<n&&G.parts.length<110;i++){const a=rand(0,6.28),s=rand(40,190);
   G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:rand(.3,.7),t:0,color,r:rand(2,5)});}}
-function addText(x,y,t,color){G.texts.push({x,y,t,color,life:0.8});}
+function addText(x,y,t,color){if(G.texts.length>26)G.texts.shift();G.texts.push({x,y,t,color,life:0.8});}
 
 // ---------- 主更新 ----------
 let last=performance.now();
 function loop(now){
   requestAnimationFrame(loop);
-  let dt=Math.min(0.033,(now-last)/1000);last=now;
+  const rawMs=now-last;let dt=Math.min(0.033,rawMs/1000);last=now;
+  if(rawMs>0&&rawMs<200){frameEma=frameEma*.92+rawMs*.08;quality=frameEma>27?2:frameEma>20?1:0;}
   if(G.state==='playing')update(dt);
   draw();
 }
@@ -303,8 +310,9 @@ function update(dt){
       p.moving=true;p.face=dx>=0?1:-1;
     }
   }
-  $('hint').textContent=p.moving?'🚶 移動中不射擊 — 放開停下！':
+  const hint=p.moving?'🚶 移動中不射擊 — 放開停下！':
     (p.reloadT>0?'🪨 換彈中… 移動躲避！':G.gateOpen?'🚪 走到上方鐵門進下一房':'🎯 停下射擊中 — 拖曳移動躲避');
+  if(hint!==update._hint){update._hint=hint;$('hint').textContent=hint;}
 
   // 換彈：打完 12 發自動換彈 1.2 秒，期間不能射
   if(p.reloadT>0){p.reloadT-=dt;
@@ -340,7 +348,7 @@ function update(dt){
   const taunt=G.decoys[0]||null;
   for(const e of G.enemies){
     if(e.dead)continue;
-    e.t+=dt;e.flash=Math.max(0,e.flash-dt);
+    e.t+=dt;e.spawnT=Math.min(1,(e.spawnT||0)+dt*2.6);e.hitT=Math.max(0,(e.hitT||0)-dt*5);e.flash=Math.max(0,e.flash-dt);
     if(e.burn>0){e.burn-=dt;e.hp-=e.burnDps*dt;
       if(Math.random()<dt*8)G.parts.push({x:e.x+rand(-10,10),y:e.y-10,vx:0,vy:-50,life:.4,t:0,color:'#ff7a2a',r:4});
       if(e.hp<=0){damageEnemy(e,0);continue;}}
@@ -385,14 +393,14 @@ function update(dt){
     }
     e.x=clamp(e.x+e.vx*dt,30,W-30);e.y=clamp(e.y+e.vy*dt,140,H-60);
     // 接觸傷害
-    if(taunt&&Math.hypot(e.x-taunt.x,e.y-taunt.y)<e.r+20)taunt.hp-=e.dmg*dt*2;
-    else if(Math.hypot(e.x-p.x,e.y-(p.y-24))<e.r+18)hurtPlayer(e.dmg);
+    if(taunt&&dist2(e.x,e.y,taunt.x,taunt.y)<(e.r+20)*(e.r+20))taunt.hp-=e.dmg*dt*2;
+    else if(dist2(e.x,e.y,p.x,p.y-24)<(e.r+18)*(e.r+18))hurtPlayer(e.dmg);
   }
   G.enemies=G.enemies.filter(e=>!e.dead);
 
   // 敵方彈
   for(const pr of G.eprojs){pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;
-    if(Math.hypot(pr.x-p.x,pr.y-(p.y-26))<pr.r+17){pr.dead=true;hurtPlayer(pr.dmg);}}
+    if(dist2(pr.x,pr.y,p.x,p.y-26)<(pr.r+17)*(pr.r+17)){pr.dead=true;hurtPlayer(pr.dmg);}}
   G.eprojs=G.eprojs.filter(pr=>!pr.dead&&pr.x>-30&&pr.x<W+30&&pr.y>90&&pr.y<H+30);
 
   // 經驗寶石飛向玩家
@@ -521,15 +529,17 @@ function updateHud(){
 }
 function updateBossBar(){
   const boss=G.enemies.find(e=>e.type==='boss');
-  $('bossWrap').style.display=boss?'block':'none';
-  if(boss)$('bossBar').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
+  const disp=boss?'block':'none';
+  if(updateBossBar._d!==disp){updateBossBar._d=disp;$('bossWrap').style.display=disp;}
+  if(boss){const w=Math.round(clamp(boss.hp/boss.maxHp*100,0,100));
+    if(updateBossBar._w!==w){updateBossBar._w=w;$('bossBar').style.width=w+'%';}}
 }
 
 // ================= 繪圖（全部程式手繪，無原作美術） =================
 function draw(){
   ctx.save();
   if(G.shake>0)ctx.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
-  drawField();
+  drawField();drawGate();
   // 依 y 排序畫敵人/分身/主角
   const actors=[];
   for(const d of G.decoys)actors.push({y:d.y,f:()=>drawScarecrow(d.x,d.y,1,0.75,true)});
@@ -561,7 +571,7 @@ function draw(){
     ctx.arc(joy.ox+dx/d*c,joy.oy+dy/d*c,18,0,6.29);ctx.fill();}
   ctx.restore();
 }
-function drawField(){
+function drawFieldRaw(){
   // 血月夜空
   const sky=ctx.createLinearGradient(0,0,0,170);
   sky.addColorStop(0,'#050308');sky.addColorStop(0.6,'#1a0508');sky.addColorStop(1,'#2e0a0c');
@@ -608,12 +618,28 @@ function drawField(){
     for(let i=0;i<8;i++){const a=i/8*6.283;
       ctx.beginPath();ctx.ellipse(fx+6+Math.cos(a)*9,fy+Math.sin(a)*9,5,3,a,0,6.29);ctx.fill();}
     ctx.fillStyle='#1c1208';ctx.beginPath();ctx.arc(fx+6,fy,6,0,6.29);ctx.fill();}
+  // 地面光池與材質噪點（預渲染進背景，不耗每幀效能）
+  for(const[lx,ly,lr]of[[195,360,150],[90,650,110],[300,650,110]]){
+    const lg=ctx.createRadialGradient(lx,ly,4,lx,ly,lr);
+    lg.addColorStop(0,'rgba(255,120,80,.10)');lg.addColorStop(1,'rgba(255,120,80,0)');
+    ctx.fillStyle=lg;ctx.beginPath();ctx.ellipse(lx,ly,lr,lr*.42,0,0,6.29);ctx.fill();}
+  let seed=42;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+  for(let i=0;i<420;i++){ctx.fillStyle=rnd()>.5?'rgba(255,220,190,.05)':'rgba(0,0,0,.18)';
+    ctx.fillRect(rnd()*W,155+rnd()*(H-180),2,2);}
+  ctx.strokeStyle='rgba(255,180,150,.14)';ctx.lineWidth=1;
+  for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(0,196+i*98);ctx.lineTo(W,196+i*98);ctx.stroke();}
   // 稻草堆（暗）
   for(const[hx,hy]of[[58,470],[332,470]]){
     ctx.fillStyle='#4a3a1c';ctx.beginPath();ctx.ellipse(hx,hy,30,18,0,Math.PI,0);ctx.fill();
     ctx.strokeStyle='#33270f';ctx.lineWidth=2;
     for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(hx+i*11,hy);ctx.lineTo(hx+i*7,hy-17);ctx.stroke();}}
-  drawGate();
+}
+let fieldCache=null;
+function drawField(){
+  if(fieldCache){ctx.drawImage(fieldCache,0,0);return;}
+  drawFieldRaw();
+  fieldCache=document.createElement('canvas');fieldCache.width=W;fieldCache.height=H;
+  fieldCache.getContext('2d').drawImage(cv,0,0);
 }
 function drawGate(){
   const gx=W/2,gy=154;
@@ -652,30 +678,40 @@ function drawGate(){
     ctx.beginPath();ctx.moveTo(gx-40,gy-44);ctx.lineTo(gx+40,gy+12);
     ctx.moveTo(gx+40,gy-44);ctx.lineTo(gx-40,gy+12);ctx.stroke();ctx.setLineDash([]);
     const blink=(Math.sin(G.time*4)>0)?'#ff3b30':'#6e0a10'; // 紅警示燈
-    ctx.fillStyle=blink;ctx.shadowColor='#ff3b30';ctx.shadowBlur=12;
-    ctx.beginPath();ctx.arc(gx,gy-16,5,0,6.29);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle=blink;ctx.beginPath();ctx.arc(gx,gy-16,7,0,6.29);ctx.fill();ctx.fillStyle='#ff8a7a';ctx.beginPath();ctx.arc(gx,gy-16,3,0,6.29);ctx.fill();
     ctx.fillStyle='#cbb9a3';ctx.font='800 12px sans-serif';
     ctx.fillText('🔒 清空怪物開門',gx,gy+34);
   }
 }
-function drawFog(){
-  // 地面霧帶（緩慢漂移）＋暗角＋低血紅暈
-  for(let i=0;i<5;i++){
-    const fy=210+i*135+Math.sin(G.time*0.35+i*1.7)*14;
-    const fx=((G.time*(9+i*3)+i*170)%(W+320))-160;
-    const fg=ctx.createRadialGradient(fx,fy,8,fx,fy,150);
-    fg.addColorStop(0,'rgba(205,195,200,.21)');fg.addColorStop(1,'rgba(200,190,195,0)');
-    ctx.fillStyle=fg;ctx.save();ctx.translate(fx,fy);ctx.scale(1,0.32);
-    ctx.beginPath();ctx.arc(0,0,150,0,6.29);ctx.fill();ctx.restore();}
-  const vg=ctx.createRadialGradient(W/2,H/2,H*0.32,W/2,H/2,H*0.72);
+let fogSprite=null,vignetteCache=null,lowHpCache=null;
+function makeFogAssets(){
+  fogSprite=document.createElement('canvas');fogSprite.width=320;fogSprite.height=110;
+  const c=fogSprite.getContext('2d');
+  const fg=c.createRadialGradient(160,55,8,160,55,155);
+  fg.addColorStop(0,'rgba(205,195,200,.24)');fg.addColorStop(1,'rgba(200,190,195,0)');
+  c.fillStyle=fg;c.save();c.translate(160,55);c.scale(1,.34);c.beginPath();c.arc(0,0,155,0,6.29);c.fill();c.restore();
+  vignetteCache=document.createElement('canvas');vignetteCache.width=W;vignetteCache.height=H;
+  const v=vignetteCache.getContext('2d');
+  const vg=v.createRadialGradient(W/2,H/2,H*.32,W/2,H/2,H*.72);
   vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.62)');
-  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  v.fillStyle=vg;v.fillRect(0,0,W,H);
+  lowHpCache=document.createElement('canvas');lowHpCache.width=W;lowHpCache.height=H;
+  const l=lowHpCache.getContext('2d');
+  const rg=l.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.7);
+  rg.addColorStop(0,'rgba(160,10,16,0)');rg.addColorStop(1,'rgba(160,10,16,.28)');
+  l.fillStyle=rg;l.fillRect(0,0,W,H);
+}
+function drawFog(){
+  if(!fogSprite)makeFogAssets();
+  const n=quality===2?2:quality===1?3:5;
+  for(let i=0;i<n;i++){
+    const fy=160+i*145+Math.sin(G.time*.35+i*1.7)*12;
+    const fx=((G.time*(9+i*3)+i*170)%(W+340))-170;
+    ctx.drawImage(fogSprite,fx-160,fy-55);}
+  ctx.drawImage(vignetteCache,0,0);
   const p=G.player;
-  if(G.state==='playing'&&p.hp/p.maxHp<0.3){ // 低血：紅色脈動暗角
-    const a=0.16+Math.sin(G.time*7)*0.1;
-    const rg=ctx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.7);
-    rg.addColorStop(0,'rgba(160,10,16,0)');rg.addColorStop(1,`rgba(160,10,16,${a})`);
-    ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);}
+  if(G.state==='playing'&&p.hp/p.maxHp<.3){
+    ctx.globalAlpha=.55+Math.sin(G.time*7)*.35;ctx.drawImage(lowHpCache,0,0);ctx.globalAlpha=1;}
 }
 // 稻草人（手繪：草帽、稻草手臂、補丁衣服、木樁）
 function drawScarecrow(x,y,face,scale,ghost){
@@ -705,7 +741,7 @@ function drawScarecrow(x,y,face,scale,ghost){
   for(const sx of[-34,34])for(let i=-1;i<=1;i++){
     ctx.beginPath();ctx.moveTo(sx,-62);ctx.lineTo(sx+i*6,-48);ctx.stroke();}
   // 頭（麻布袋）
-  ctx.fillStyle='#f2d8a0';ctx.beginPath();ctx.arc(0,-84,17,0,6.29);ctx.fill();
+  ctx.fillStyle='#f2d8a0';ctx.beginPath();ctx.arc(0,-84,17,0,6.29);ctx.fill();ctx.fillStyle='rgba(120,70,30,.28)';ctx.beginPath();ctx.ellipse(8,-80,8,13,.4,0,6.29);ctx.fill();ctx.fillStyle='rgba(255,245,210,.5)';ctx.beginPath();ctx.ellipse(-7,-92,6,8,-.4,0,6.29);ctx.fill();
   ctx.strokeStyle='#c9a86a';ctx.lineWidth=2;ctx.stroke();
   // 縫線嘴 + 眼睛
   ctx.fillStyle='#3a2a14';
@@ -726,7 +762,7 @@ function drawScarecrow(x,y,face,scale,ghost){
 function drawPlayer(){
   const p=G.player;
   if(p.invuln>0&&Math.floor(G.time*16)%2===0)ctx.globalAlpha=0.45;
-  drawScarecrow(p.x,p.y,p.face,1,false);
+  drawScarecrow(p.x,p.y+(p.moving?Math.abs(Math.sin(G.time*11))*-3:Math.sin(G.time*2.2)*1.5),p.face,1,false); // 程序動畫：走路彈跳/呼吸
   ctx.globalAlpha=1;
   // 彈弓（Y 形木叉 + 橡皮筋拉伸動畫）
   const hx=p.x+30*p.face,hy=p.y-58;
@@ -783,8 +819,10 @@ function drawProjs(){
 function drawEnemy(e){
   const p=G.player,face=(e.x<p.x)?1:-1;
   ctx.save();ctx.translate(e.x,e.y);
+  const pop=easeOutBack(clamp(e.spawnT||1,0,1)),squash=1-(e.hitT||0)*.16;
+  ctx.scale(pop*(2-squash)*.5+pop*.5,pop*squash);
   ctx.fillStyle='#00000033';ctx.beginPath();ctx.ellipse(0,e.r*0.85,e.r*0.95,e.r*0.32,0,0,6.29);ctx.fill();
-  if(e.flash>0){ctx.shadowColor='#fff';ctx.shadowBlur=16;}
+  if(e.flash>0){ctx.globalAlpha=.75;}
   const flap=Math.sin(e.t*10+e.seedPhase);
   const bob=Math.sin(e.t*4+e.seedPhase)*4;
   if(e.type==='ghost'){ // 幽靈：白布飄浮、波浪下緣
@@ -794,7 +832,7 @@ function drawEnemy(e){
     ctx.lineTo(19,14);
     for(let i=0;i<4;i++){const x=19-i*9.5;ctx.quadraticCurveTo(x-4.75,20+((i%2)?-4:3),x-9.5,14);}
     ctx.lineTo(-19,-6);ctx.closePath();ctx.fill();
-    ctx.fillStyle='#c9d4ff';ctx.beginPath();ctx.ellipse(-8,8,7,11,0.2,0,6.29);ctx.fill();
+    ctx.fillStyle='#c9d4ff';ctx.beginPath();ctx.ellipse(-8,8,7,11,0.2,0,6.29);ctx.fill();ctx.strokeStyle='rgba(170,200,255,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-6,19,Math.PI*1.05,Math.PI*1.65);ctx.stroke();
     ctx.fillStyle='#241a44';
     ctx.beginPath();ctx.ellipse(-7,-8,3.4,5,0,0,6.29);ctx.ellipse(7,-8,3.4,5,0,0,6.29);ctx.fill();
     ctx.beginPath();ctx.ellipse(0,3,4.5,6,0,0,6.29);ctx.fill(); // 驚嚇嘴
@@ -842,7 +880,7 @@ function drawEnemy(e){
     ctx.fillStyle='#c22e3e';ctx.beginPath();
     ctx.moveTo(-24,0);ctx.lineTo(-29,-8);ctx.lineTo(-19,-6);ctx.closePath();ctx.fill();
     ctx.fillStyle='#c22e3e';ctx.beginPath();ctx.ellipse(0,4,17,18,0,0,6.29);ctx.fill(); // 身體
-    ctx.fillStyle='#e86a5a';ctx.beginPath();ctx.ellipse(2,10,10,11,0,0,6.29);ctx.fill();
+    ctx.fillStyle='#e86a5a';ctx.beginPath();ctx.ellipse(2,10,10,11,0,0,6.29);ctx.fill();ctx.strokeStyle='rgba(255,170,140,.65)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,4,17,18,0,Math.PI*1.15,Math.PI*1.7);ctx.stroke();
     ctx.strokeStyle='#a32434';ctx.lineWidth=6;
     ctx.beginPath();ctx.moveTo(-13,0);ctx.lineTo(-24,12);ctx.moveTo(13,0);ctx.lineTo(24,10);ctx.stroke(); // 手臂
     ctx.fillStyle='#f2d8a8'; // 爪
@@ -873,11 +911,12 @@ function drawEnemy(e){
   if(e.type!=='boss'&&e.hp<e.maxHp){
     ctx.fillStyle='#00000088';ctx.fillRect(e.x-18,e.y-e.r-13,36,5);
     ctx.fillStyle='#c8102e';ctx.fillRect(e.x-18,e.y-e.r-13,36*clamp(e.hp/e.maxHp,0,1),5);}
-  // 名稱標籤
+  // 名稱標籤（低效能模式省略，省 strokeText）
+  if(quality<2||e.type==='boss'){
   ctx.font='700 11px sans-serif';ctx.textAlign='center';
   ctx.strokeStyle='#000a';ctx.lineWidth=3;
   const label=ETYPES[e.type].label;
-  ctx.strokeText(label,e.x,e.y+e.r+15);ctx.fillStyle='#fff';ctx.fillText(label,e.x,e.y+e.r+15);
+  ctx.strokeText(label,e.x,e.y+e.r+15);ctx.fillStyle='#fff';ctx.fillText(label,e.x,e.y+e.r+15);}
 }
 
 // ---------- 試玩驗證用 debug（無 UI 入口） ----------
@@ -891,7 +930,7 @@ G.debug={
     dmg:Math.round(G.player.dmg),fireRate:+G.player.fireRate.toFixed(2),
     speed:Math.round(G.player.speed),corn:G.player.corn,pumpkin:G.player.pumpkin,
     bee:G.player.bee,chili:G.player.chili,melon:G.player.melon,decoyLv:G.player.decoyLv,
-    bossHp:(()=>{const b=G.enemies.find(e=>e.type==='boss');return b?Math.round(b.hp):null;})(),ammo:G.player.ammo,maxAmmo:G.player.maxAmmo,reloading:G.player.reloadT>0}),
+    bossHp:(()=>{const b=G.enemies.find(e=>e.type==='boss');return b?Math.round(b.hp):null;})(),quality,frameEma:+frameEma.toFixed(1),parts:G.parts.length,ammo:G.player.ammo,maxAmmo:G.player.maxAmmo,reloading:G.player.reloadT>0}),
   gainXp:n=>gainXp(n),
   gotoRoom:n=>{G.room=n;G.player.x=W/2;G.player.y=H-190;G.state='playing';
     ['levelPanel','deadPanel','endPanel','homePanel'].forEach(id=>$(id).classList.remove('show'));
