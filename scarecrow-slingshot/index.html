@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>稻草人彈弓守農場（原型）</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:#050505;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow:hidden}
+  #wrap{position:relative;width:min(390px,100vw);height:min(844px,100vh);background:#0a0708;overflow:hidden;box-shadow:0 0 60px #7a0d12aa,0 0 0 1px #3a0d10}
+  canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  /* HUD */
+  #hud{position:absolute;top:0;left:0;right:0;padding:8px 10px 8px;background:linear-gradient(#000000dd,#00000088 70%,#0000);color:#e8dcc8;pointer-events:none;z-index:5;border-bottom:1px solid #7a0d1255}
+  #hudRow{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;text-shadow:0 1px 2px #000}
+  .pill{background:#120607cc;border:1px solid #8a1a20;border-radius:4px;padding:3px 8px;color:#f0e2cc;letter-spacing:.5px}
+  #ammoPill{color:#ffb3a7;border-color:#c22e3e;font-variant-numeric:tabular-nums}
+  #ammoPill.low{color:#ff3b30;animation:ammoBlink .5s infinite alternate}
+  @keyframes ammoBlink{from{opacity:1}to{opacity:.45}}
+  #hpBarWrap{margin-top:6px;height:16px;background:#1a0507;border:1px solid #8a1a20;border-radius:3px;overflow:hidden;position:relative;box-shadow:inset 0 0 8px #000}
+  #hpBar{height:100%;width:100%;background:repeating-linear-gradient(90deg,#c8102e 0 22px,#7a0d12 22px 24px);transition:width .15s;box-shadow:0 0 12px #c8102e88}
+  #hpText{position:absolute;inset:0;text-align:center;font-size:11px;line-height:16px;font-weight:900;letter-spacing:2px;color:#ffe9e0;text-shadow:0 1px 2px #000}
+  #xpBarWrap{margin-top:4px;height:5px;background:#1a0507;border:1px solid #4a1216;border-radius:2px;overflow:hidden}
+  #xpBar{height:100%;width:0%;background:#d8c9a3;transition:width .15s}
+  #bossWrap{display:none;margin-top:6px}
+  #bossName{text-align:center;font-size:13px;font-weight:900;letter-spacing:3px;color:#ff5040;text-shadow:0 0 8px #c8102e,0 1px 3px #000}
+  #bossBarWrap{height:12px;background:#140405;border:1px solid #c22e3e;border-radius:2px;overflow:hidden}
+  #bossBar{height:100%;width:100%;background:repeating-linear-gradient(90deg,#e01e2e 0 18px,#6e0a10 18px 20px)}
+  #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;background:#0d0406dd;color:#e8c9b0;font-size:13px;font-weight:800;letter-spacing:1px;padding:7px 16px;border-radius:4px;pointer-events:none;white-space:nowrap;border:1px solid #8a1a20}
+  #roomBanner{position:absolute;top:128px;left:0;right:0;text-align:center;z-index:6;color:#f3e3d3;font-size:30px;font-weight:900;letter-spacing:4px;text-shadow:0 0 18px #c8102e,0 2px 8px #000;pointer-events:none;opacity:0;transition:opacity .3s}
+  /* Panels */
+  .panel{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,#2a0a0eee,#070304f2 70%);color:#e8dcc8;text-align:center}
+  .panel.show{display:flex}
+  .panel h1{font-size:36px;line-height:1.3;letter-spacing:3px;color:#f3e3d3;text-shadow:0 0 22px #c8102e99,0 3px 0 #4a0a0e}
+  .panel h2{font-size:26px;letter-spacing:2px;color:#f3e3d3;text-shadow:0 0 14px #c8102e88;margin-bottom:10px}
+  .panel p{font-size:15px;line-height:1.7;color:#cbb9a3}
+  .btn{margin-top:18px;background:linear-gradient(#8a1018,#5e0a10);color:#ffe9e0;border:1px solid #c22e3e;border-radius:4px;font-size:20px;font-weight:900;letter-spacing:3px;padding:13px 44px;cursor:pointer;box-shadow:0 4px 0 #2a0407,0 0 18px #c8102e44}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #2a0407}
+  .btn.sub{background:#1c1214;box-shadow:0 4px 0 #000;font-size:16px;padding:11px 30px}
+  .btn.ad{background:linear-gradient(#3a2a4a,#241832);border-color:#7a5aa0;box-shadow:0 4px 0 #120a1c;font-size:16px;padding:11px 26px}
+  .tag{font-size:12px;background:#12060799;border:1px dashed #8a1a20;border-radius:4px;padding:5px 10px;margin-top:14px;color:#a88f7a}
+  #cards{display:flex;flex-direction:column;gap:12px;width:100%;margin-top:14px}
+  .card{background:linear-gradient(#1e0d10,#120607);color:#e8dcc8;border:1px solid #8a1a20;border-left:4px solid #c8102e;border-radius:4px;padding:13px 16px;text-align:left;cursor:pointer;display:flex;gap:13px;align-items:center;box-shadow:0 4px 14px #000c}
+  .card:active{transform:scale(.98)}
+  .card .ico{font-size:36px;width:52px;height:52px;flex:0 0 52px;background:#0a0506;border-radius:4px;display:flex;align-items:center;justify-content:center;border:1px solid #5e141a}
+  .card b{font-size:18px;display:block}
+  .card span{font-size:13.5px;color:#b39d85;line-height:1.45;display:block}
+  .card .lv{font-size:12px;color:#ff5040;font-weight:800}
+  #adCount{font-size:64px;font-weight:900;color:#ff5040;text-shadow:0 0 20px #c8102e;margin:16px 0}
+  .statGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:16px}
+  .stat{background:#160809cc;border:1px solid #5e141a;border-radius:4px;padding:10px}
+  .stat b{font-size:22px;color:#ff6a55;display:block}
+  .stat span{font-size:12.5px;color:#a88f7a}
+  .feat{text-align:left;font-size:14.5px;line-height:1.85;background:#0d0406cc;border:1px solid #5e141a;border-radius:4px;padding:12px 18px;margin-top:14px;color:#cbb9a3}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" width="390" height="844"></canvas>
+
+  <div id="hud">
+    <div id="hudRow">
+      <span class="pill" id="roomPill">🌾 第 1 / 10 房</span>
+      <span class="pill" id="lvPill">⭐ Lv.1</span>
+      <span class="pill" id="ammoPill">🪨 12 / 12</span>
+      <span class="pill" id="seedPill">🌻 0</span>
+    </div>
+    <div id="hpBarWrap"><div id="hpBar"></div><div id="hpText">100 / 100</div></div>
+    <div id="xpBarWrap"><div id="xpBar"></div></div>
+    <div id="bossWrap"><div id="bossName">👹 惡魔王</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
+  </div>
+  <div id="roomBanner"></div>
+  <div id="hint">👆 拖曳移動 · 放開停下自動彈射</div>
+
+  <!-- 首頁 -->
+  <div class="panel show" id="homePanel">
+    <div style="font-size:14px;letter-spacing:6px;color:#c22e3e">原創原型 · 未發布</div>
+    <h1>稻草人彈弓<br>守農場</h1>
+    <p style="margin-top:8px">血月之下，幽靈、骷髏、惡魔爬進農場。<br>你是守田的稻草人，彈藥有限，守住 10 塊田——活下去。</p>
+    <div class="feat">
+      🎯 <b>移動時不能射擊</b>，停下才自動拉彈弓<br>
+      🪨 彈藥 <b>12 發</b>，打完自動換彈（換彈時不能射）<br>
+      🌈 彈藥走<b>拋物線弧線</b>飛越柵欄落下<br>
+      🌽 升級三選一：玉米散射、南瓜爆裂、蜂窩追蹤…<br>
+      👹 第 10 房挑戰惡魔王
+    </div>
+    <button class="btn" id="startBtn">▶ 開始守農場</button>
+    <div class="tag">原型版：美術為程式手繪 · 廣告為佔位模擬（未接 AdMob）· 無內購</div>
+  </div>
+
+  <!-- 升級三選一 -->
+  <div class="panel" id="levelPanel">
+    <h2>⭐ 升級！選一種農場彈藥</h2>
+    <div id="cards"></div>
+    <button class="btn ad" id="rerollBtn">🎬 看廣告免費重抽（佔位）</button>
+    <div class="tag">廣告佔位模擬，未接 AdMob，不會真的播放廣告</div>
+  </div>
+
+  <!-- 廣告佔位 -->
+  <div class="panel" id="adPanel">
+    <h2 id="adTitle">🎬 廣告佔位</h2>
+    <p>這裡未來接 AdMob 激勵廣告<br>目前只是倒數模擬，不會真的播廣告</p>
+    <div id="adCount">3</div>
+    <p id="adReward"></p>
+  </div>
+
+  <!-- 死亡 / 復活 -->
+  <div class="panel" id="deadPanel">
+    <h2>💀 稻草人倒下了…</h2>
+    <p id="deadInfo"></p>
+    <button class="btn ad" id="reviveBtn">🎬 看廣告復活（佔位模擬）</button>
+    <button class="btn sub" id="giveUpBtn">放棄，看結算</button>
+    <div class="tag">廣告佔位模擬，未接 AdMob</div>
+  </div>
+
+  <!-- 結算 -->
+  <div class="panel" id="endPanel">
+    <h2 id="endTitle">🏆 農場守住了！</h2>
+    <p id="endInfo"></p>
+    <div class="statGrid">
+      <div class="stat"><b id="stRoom">0</b><span>到達房間</span></div>
+      <div class="stat"><b id="stKill">0</b><span>擊退怪物</span></div>
+      <div class="stat"><b id="stLv">1</b><span>最終等級</span></div>
+      <div class="stat"><b id="stSeed">0</b><span>收穫葵花籽 🌻</span></div>
+    </div>
+    <button class="btn ad" id="doubleBtn">🎬 看廣告結算翻倍（佔位）</button>
+    <button class="btn" id="againBtn">↻ 再守一次</button>
+    <div class="tag">廣告佔位模擬，未接 AdMob · 無內購</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const W=390,H=844;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const rand=(a,b)=>a+Math.random()*(b-a);
+
+// ---------- 遊戲狀態 ----------
+const G={
+  state:'home', // home playing levelup ad dead end
+  room:1, maxRoom:10, kills:0, seeds:0, time:0,
+  player:null, enemies:[], projs:[], eprojs:[], parts:[], texts:[], gems:[], decoys:[],
+  gateOpen:false, revived:false, doubled:false, shake:0,
+  stats:{shots:0,shotsWhileMoving:0,hits:0},
+};
+function newPlayer(){return{x:W/2,y:H-190,r:20,hp:100,maxHp:100,lv:1,xp:0,xpNeed:5,
+  speed:205,dmg:14,fireRate:1.6, // 每秒發數
+  moving:false,face:1,fireCd:0,invuln:0,slingAnim:0,ammo:12,maxAmmo:12,reloadT:0,
+  upgrades:{}, // id -> 層數
+  corn:0,pumpkin:0,bee:0,chili:0,melon:0,decoyLv:0,decoyCd:0};}
+G.player=newPlayer();
+
+// ---------- 升級池（9 種以上，選了真的生效） ----------
+const UPGRADES=[
+ {id:'corn', ico:'🌽',name:'玉米散射',desc:'每發多射 1 顆玉米粒，自動分散打不同敵人',apply:p=>{p.corn++;}},
+ {id:'pumpkin',ico:'🎃',name:'南瓜爆裂',desc:'彈藥落地爆炸，範圍傷害周圍敵人（範圍+18）',apply:p=>{p.pumpkin++;}},
+ {id:'bee',  ico:'🐝',name:'蜂窩追蹤',desc:'彈藥在空中自動轉彎追蹤敵人，幾乎必中',apply:p=>{p.bee++;}},
+ {id:'chili',ico:'🌶️',name:'辣椒燃燒',desc:'命中後敵人持續燃燒 3 秒，每秒掉血',apply:p=>{p.chili++;}},
+ {id:'melon',ico:'🍉',name:'西瓜重砲',desc:'彈藥變大顆西瓜，傷害 +60%（射速略降）',apply:p=>{p.melon++;p.dmg*=1.6;p.fireRate*=0.92;}},
+ {id:'decoy',ico:'🧑‍🌾',name:'稻草分身',desc:'定期立一個假稻草人嘲諷敵人，替你擋刀',apply:p=>{p.decoyLv++;}},
+ {id:'rapid',ico:'🪢',name:'彈弓連射',desc:'拉彈弓更快，射速 +25%',apply:p=>{p.fireRate*=1.25;}},
+ {id:'boots',ico:'👢',name:'稻草快靴',desc:'移動速度 +15%，走位躲衝撞更容易',apply:p=>{p.speed*=1.15;}},
+ {id:'heal', ico:'🍎',name:'豐收補給',desc:'立刻回復 40 生命，生命上限 +10',apply:p=>{p.maxHp+=10;p.hp=clamp(p.hp+40,0,p.maxHp);}},
+ {id:'stone',ico:'🪨',name:'鵝卵石強化',desc:'石子更硬，基礎傷害 +35%',apply:p=>{p.dmg*=1.35;}},
+];
+
+// ---------- 敵人定義（定位/血/速不同） ----------
+const ETYPES={
+  ghost:   {hp:30, speed:88, r:18,dmg:9, xp:1,seed:2,label:'幽靈'},   // 飄移穿梭衝刺
+  skeleton:{hp:105,speed:50, r:24,dmg:18,xp:3,seed:5,label:'骷髏'},   // 坦、骨刀衝撞
+  demon:   {hp:64, speed:60, r:21,dmg:11,xp:2,seed:5,label:'惡魔'},   // 遠程火球
+  boss:    {hp:1100,speed:42,r:46,dmg:24,xp:20,seed:80,label:'惡魔王'},
+};
+function spawnRoom(room){
+  G.enemies=[];G.projs=[];G.eprojs=[];G.gateOpen=false;
+  const scale=1+(room-1)*0.16; // 血量隨房間成長
+  const add=(type,x,y)=>{const b=ETYPES[type];
+    G.enemies.push({type,x,y,r:b.r,hp:b.hp*scale,maxHp:b.hp*scale,speed:b.speed*rand(.9,1.1),
+      dmg:b.dmg,xp:b.xp,seed:b.seed,t:rand(0,9),state:'chase',stateT:0,vx:0,vy:0,
+      burn:0,burnDps:0,shootCd:rand(1.2,2.4),flash:0,seedPhase:rand(0,6)});};
+  if(room===G.maxRoom){
+    add('boss',W/2,215);
+    banner('👹 惡魔王 來了！');
+  }else{
+    const n=3+room; // 第1房4隻 → 第9房12隻
+    for(let i=0;i<n;i++){
+      let type='ghost';
+      const roll=Math.random();
+      if(room>=2&&roll<0.34)type='skeleton';
+      if(room>=3&&roll>=0.34&&roll<0.58)type='demon';
+      if(i===0&&room>=2)type='skeleton';
+      if(i===1&&room>=3)type='demon';
+      add(type,rand(50,W-50),rand(150,430));
+    }
+    banner('🌾 第 '+room+' 房');
+  }
+  updateHud();
+}
+function banner(t){const b=$('roomBanner');b.textContent=t;b.style.opacity=1;
+  clearTimeout(banner._t);banner._t=setTimeout(()=>b.style.opacity=0,1400);}
+
+// ---------- 輸入：一指拖曳（虛擬搖桿） ----------
+let joy=null;
+function ptrPos(e){const r=cv.getBoundingClientRect();
+  return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
+cv.addEventListener('pointerdown',e=>{if(G.state!=='playing')return;
+  const p=ptrPos(e);joy={ox:p.x,oy:p.y,x:p.x,y:p.y};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(!joy)return;const p=ptrPos(e);joy.x=p.x;joy.y=p.y;});
+const endJoy=()=>{joy=null;};
+cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+
+// ---------- 射擊：停下才射，拋物線弧線彈道 ----------
+function nearestEnemy(from,exclude){
+  let best=null,bd=1e9;
+  for(const e of G.enemies){if(exclude&&exclude.has(e))continue;
+    const d=dist(from,e);if(d<bd){bd=d;best=e;}}
+  return best;
+}
+function ammoName(p){return p.melon>0?'🍉 西瓜':p.pumpkin>0?'🎃 南瓜':p.chili>0?'🌶️ 辣椒':'🪨 石子';}
+function fire(){
+  const p=G.player;
+  if(p.moving){G.stats.shotsWhileMoving++;return;} // 保險：移動中絕不射
+  if(p.reloadT>0||p.ammo<=0)return; // 換彈中 / 沒彈藥不射
+  const targets=new Set();
+  const count=1+p.corn;
+  let fired=0;
+  for(let i=0;i<count;i++){
+    const t=nearestEnemy(p,targets)||nearestEnemy(p,null);
+    if(!t)break; targets.add(t);
+    // 預判落點（蜂窩追蹤會在空中修正）
+    const flight=clamp(dist(p,t)/330,0.45,1.05); // 飛行時間（秒）
+    const lead=p.bee>0?0:0.55;
+    const tx=t.x+(t.vx||0)*flight*lead+rand(-6,6), ty=t.y+(t.vy||0)*flight*lead+rand(-6,6);
+    G.projs.push({sx:p.x+14*p.face,sy:p.y-38,x:p.x+14*p.face,y:p.y-38,z:0,
+      tx,ty,t:0,dur:flight,target:t,arc:95+dist(p,t)*0.22, // 弧高：明顯拋物線
+      dmg:p.dmg,kind:p.melon>0?'melon':(p.pumpkin>0?'pumpkin':(p.chili>0?'chili':'stone'))});
+    fired++;
+  }
+  if(fired){G.stats.shots+=fired;p.ammo--;p.slingAnim=1;updateHud();p.face=(nearestEnemy(p,null)||p).x>=p.x?1:-1;}
+}
+function explode(pr){
+  const p=G.player;
+  const aoe=26+p.pumpkin*18+(p.melon>0?14:0);
+  burst(pr.tx,pr.ty,pr.kind==='chili'?'#ff5a2a':pr.kind==='pumpkin'?'#ff8c1a':'#d8c9a3',10+p.pumpkin*4);
+  let hitAny=false;
+  for(const e of[...G.enemies]){
+    if(Math.hypot(e.x-pr.tx,e.y-pr.ty)<=aoe+e.r*0.6){
+      hitAny=true;
+      damageEnemy(e,pr.dmg);
+      if(p.chili>0&&e.hp>0){e.burn=3;e.burnDps=4+p.chili*4;}
+    }
+  }
+  if(hitAny)G.stats.hits++;
+}
+function damageEnemy(e,dmg){
+  e.hp-=dmg;e.flash=0.12;
+  addText(e.x,e.y-e.r-8,Math.round(dmg),'#fff');
+  if(e.hp<=0&&!e.dead){e.dead=true;G.kills++;G.seeds+=e.seed;
+    burst(e.x,e.y,e.type==='boss'?'#ffd94d':'#8a6b3a',e.type==='boss'?46:16);
+    for(let i=0;i<e.xp;i++)G.gems.push({x:e.x+rand(-16,16),y:e.y+rand(-10,10),vx:rand(-40,40),vy:rand(-60,0),t:0});
+    if(e.type==='boss'){G.shake=14;setTimeout(()=>{if(G.state==='playing'||G.state==='levelup')endGame(true);},900);}
+    updateHud();}
+}
+function hurtPlayer(dmg){
+  const p=G.player;
+  if(p.invuln>0||G.state!=='playing')return;
+  p.hp-=dmg;p.invuln=0.7;G.shake=Math.max(G.shake,6);
+  burst(p.x,p.y-30,'#ff5a4e',10);addText(p.x,p.y-78,'-'+dmg,'#ff7a6b');
+  updateHud();
+  if(p.hp<=0){p.hp=0;showDead();}
+}
+
+// ---------- 特效 ----------
+function burst(x,y,color,n){for(let i=0;i<n;i++){const a=rand(0,6.28),s=rand(40,190);
+  G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-40,life:rand(.3,.7),t:0,color,r:rand(2,5)});}}
+function addText(x,y,t,color){G.texts.push({x,y,t,color,life:0.8});}
+
+// ---------- 主更新 ----------
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  let dt=Math.min(0.033,(now-last)/1000);last=now;
+  if(G.state==='playing')update(dt);
+  draw();
+}
+requestAnimationFrame(loop);
+
+function update(dt){
+  G.time+=dt;
+  const p=G.player;
+  p.invuln=Math.max(0,p.invuln-dt);p.slingAnim=Math.max(0,p.slingAnim-dt*3.2);
+
+  // 移動（拖曳方向）
+  p.moving=false;
+  if(joy){
+    const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy);
+    if(d>12){
+      const sp=p.speed*clamp(d/70,0.35,1);
+      p.x=clamp(p.x+dx/d*sp*dt,34,W-34);
+      p.y=clamp(p.y+dy/d*sp*dt,150,H-70);
+      p.moving=true;p.face=dx>=0?1:-1;
+    }
+  }
+  $('hint').textContent=p.moving?'🚶 移動中不射擊 — 放開停下！':
+    (p.reloadT>0?'🪨 換彈中… 移動躲避！':G.gateOpen?'🚪 走到上方鐵門進下一房':'🎯 停下射擊中 — 拖曳移動躲避');
+
+  // 換彈：打完 12 發自動換彈 1.2 秒，期間不能射
+  if(p.reloadT>0){p.reloadT-=dt;
+    if(p.reloadT<=0){p.ammo=p.maxAmmo;addText(p.x,p.y-110,'換彈完成','#ffb3a7');updateHud();}}
+  else if(p.ammo<=0){p.reloadT=1.2;addText(p.x,p.y-110,'換彈中…','#ff5040');updateHud();}
+  // 停下才自動射擊
+  p.fireCd-=dt;
+  if(!p.moving&&G.enemies.length&&p.fireCd<=0&&p.reloadT<=0&&p.ammo>0){fire();p.fireCd=1/p.fireRate;}
+
+  // 稻草分身嘲諷
+  if(p.decoyLv>0){p.decoyCd-=dt;
+    if(p.decoyCd<=0&&G.enemies.length){p.decoyCd=9;
+      G.decoys.push({x:clamp(p.x+rand(-90,90),50,W-50),y:clamp(p.y+rand(-110,-40),170,H-120),
+        hp:60+p.decoyLv*40,life:6});addText(p.x,p.y-90,'稻草分身！','#ffe9b0');}}
+  for(const d of G.decoys)d.life-=dt;
+  G.decoys=G.decoys.filter(d=>d.life>0&&d.hp>0);
+
+  // 彈藥：拋物線飛行
+  for(const pr of G.projs){
+    pr.t+=dt/pr.dur;
+    if(p.bee>0&&pr.target&&!pr.target.dead){ // 蜂窩追蹤：空中轉彎
+      pr.tx+=(pr.target.x-pr.tx)*Math.min(1,dt*7);
+      pr.ty+=(pr.target.y-pr.ty)*Math.min(1,dt*7);}
+    const t=Math.min(1,pr.t);
+    pr.x=pr.sx+(pr.tx-pr.sx)*t;
+    pr.y=pr.sy+(pr.ty-pr.sy)*t;
+    pr.z=Math.sin(t*Math.PI)*pr.arc; // 拋物線高度
+    if(pr.t>=1&&!pr.done){pr.done=true;explode(pr);}
+  }
+  G.projs=G.projs.filter(pr=>!pr.done);
+
+  // 敵人 AI
+  const taunt=G.decoys[0]||null;
+  for(const e of G.enemies){
+    if(e.dead)continue;
+    e.t+=dt;e.flash=Math.max(0,e.flash-dt);
+    if(e.burn>0){e.burn-=dt;e.hp-=e.burnDps*dt;
+      if(Math.random()<dt*8)G.parts.push({x:e.x+rand(-10,10),y:e.y-10,vx:0,vy:-50,life:.4,t:0,color:'#ff7a2a',r:4});
+      if(e.hp<=0){damageEnemy(e,0);continue;}}
+    const tgt=taunt||p;
+    const dx=tgt.x-e.x,dy=tgt.y-e.y,d=Math.hypot(dx,dy)||1;
+    e.vx=0;e.vy=0;
+    if(e.type==='ghost'){ // 穿梭：蓄力→加速衝
+      e.stateT-=dt;
+      if(e.state==='chase'&&d<230&&e.stateT<=0){e.state='dive';e.stateT=0.55;e.dvx=dx/d;e.dvy=dy/d;}
+      else if(e.state==='dive'){e.vx=e.dvx*300;e.vy=e.dvy*300;
+        if(e.stateT<=0){e.state='chase';e.stateT=rand(1.2,2);}}
+      else{e.vx=dx/d*e.speed;e.vy=dy/d*e.speed;}
+    }else if(e.type==='skeleton'){ // 衝撞：停頓瞄準→直線衝
+      e.stateT-=dt;
+      if(e.state==='chase'&&d<270&&e.stateT<=0){e.state='aim';e.stateT=0.6;}
+      else if(e.state==='aim'){e.dvx=dx/d;e.dvy=dy/d;
+        if(e.stateT<=0){e.state='charge';e.stateT=0.65;}}
+      else if(e.state==='charge'){e.vx=e.dvx*330;e.vy=e.dvy*330;
+        if(e.stateT<=0){e.state='chase';e.stateT=rand(1.4,2.2);}}
+      else{e.vx=dx/d*e.speed;e.vy=dy/d*e.speed;}
+    }else if(e.type==='demon'){ // 遠程：保持距離丟火球
+      if(d<190){e.vx=-dx/d*e.speed;e.vy=-dy/d*e.speed;}
+      else if(d>260){e.vx=dx/d*e.speed;e.vy=dy/d*e.speed;}
+      else{e.vx=-dy/d*e.speed*0.6;e.vy=dx/d*e.speed*0.6;}
+      e.shootCd-=dt;
+      if(e.shootCd<=0&&!taunt){e.shootCd=rand(2,2.8);
+        G.eprojs.push({x:e.x,y:e.y-14,vx:dx/d*215,vy:dy/d*215,r:7,dmg:e.dmg,color:'#ff5a2a'});}
+    }else if(e.type==='boss'){
+      e.stateT-=dt;e.shootCd-=dt;
+      if(e.state==='chase'&&d<300&&e.stateT<=0){e.state='dive';e.stateT=0.7;e.dvx=dx/d;e.dvy=dy/d;}
+      else if(e.state==='dive'){e.vx=e.dvx*265;e.vy=e.dvy*265;
+        if(e.stateT<=0){e.state='chase';e.stateT=rand(1.6,2.4);}}
+      else{e.vx=dx/d*e.speed;e.vy=dy/d*e.speed;}
+      if(e.shootCd<=0){e.shootCd=e.hp<e.maxHp*0.5?2.2:3; // 放射地獄火
+        const n=e.hp<e.maxHp*0.5?14:10;
+        for(let i=0;i<n;i++){const a=i/n*6.283+e.t;
+          G.eprojs.push({x:e.x,y:e.y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,r:8,dmg:12,color:'#ff3d2a'});}
+        addText(e.x,e.y-80,'地獄火放射！','#ff9a3d');}
+    }else{ // 保底：飄移直撲
+      const wob=Math.sin(e.t*9+e.seedPhase)*0.5;
+      e.vx=(dx/d-dy/d*wob)*e.speed;e.vy=(dy/d+dx/d*wob)*e.speed;
+    }
+    e.x=clamp(e.x+e.vx*dt,30,W-30);e.y=clamp(e.y+e.vy*dt,140,H-60);
+    // 接觸傷害
+    if(taunt&&Math.hypot(e.x-taunt.x,e.y-taunt.y)<e.r+20)taunt.hp-=e.dmg*dt*2;
+    else if(Math.hypot(e.x-p.x,e.y-(p.y-24))<e.r+18)hurtPlayer(e.dmg);
+  }
+  G.enemies=G.enemies.filter(e=>!e.dead);
+
+  // 敵方彈
+  for(const pr of G.eprojs){pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;
+    if(Math.hypot(pr.x-p.x,pr.y-(p.y-26))<pr.r+17){pr.dead=true;hurtPlayer(pr.dmg);}}
+  G.eprojs=G.eprojs.filter(pr=>!pr.dead&&pr.x>-30&&pr.x<W+30&&pr.y>90&&pr.y<H+30);
+
+  // 經驗寶石飛向玩家
+  for(const g of G.gems){g.t+=dt;
+    const dx=p.x-g.x,dy=(p.y-26)-g.y,d=Math.hypot(dx,dy)||1;
+    if(g.t>0.35||d<90){g.x+=dx/d*420*dt;g.y+=dy/d*420*dt;}
+    else{g.x+=g.vx*dt;g.y+=g.vy*dt;g.vy+=160*dt;}
+    if(d<26){g.dead=true;gainXp(1);}}
+  G.gems=G.gems.filter(g=>!g.dead);
+
+  // 粒子/文字
+  for(const pt of G.parts){pt.t+=dt;pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.vy+=300*dt;}
+  G.parts=G.parts.filter(pt=>pt.t<pt.life);
+  for(const t of G.texts){t.life-=dt;t.y-=34*dt;}
+  G.texts=G.texts.filter(t=>t.life>0);
+  G.shake=Math.max(0,G.shake-dt*30);
+
+  // 房間清空 → 開門
+  if(!G.enemies.length&&!G.gateOpen&&G.room<G.maxRoom){
+    G.gateOpen=true;banner('✅ 這塊田守住了！往上走');}
+  if(G.gateOpen&&p.y<185&&Math.abs(p.x-W/2)<62){
+    G.room++;p.x=W/2;p.y=H-190;spawnRoom(G.room);}
+  updateBossBar();
+}
+
+function gainXp(n){
+  const p=G.player;p.xp+=n;
+  if(p.xp>=p.xpNeed&&G.state==='playing'){
+    p.xp-=p.xpNeed;p.lv++;p.xpNeed=5+(p.lv-1)*4;
+    showLevelUp();
+  }
+  updateHud();
+}
+
+// ---------- 升級三選一 ----------
+let currentCards=[];
+function showLevelUp(){
+  G.state='levelup';joy=null;
+  const pool=[...UPGRADES].sort(()=>Math.random()-0.5).slice(0,3);
+  currentCards=pool;
+  $('cards').innerHTML=pool.map((u,i)=>{
+    const lv=G.player.upgrades[u.id]||0;
+    return `<div class="card" data-i="${i}"><div class="ico">${u.ico}</div>
+      <div><b>${u.name} ${lv?`<span class="lv">已選 ×${lv}</span>`:''}</b><span>${u.desc}</span></div></div>`;}).join('');
+  document.querySelectorAll('#cards .card').forEach(c=>c.onclick=()=>pickUpgrade(+c.dataset.i));
+  $('levelPanel').classList.add('show');
+}
+function pickUpgrade(i){
+  const u=currentCards[i],p=G.player;
+  p.upgrades[u.id]=(p.upgrades[u.id]||0)+1;u.apply(p);
+  $('levelPanel').classList.remove('show');
+  G.state='playing';banner(u.ico+' '+u.name+'！');updateHud();
+  if(p.xp>=p.xpNeed){p.xp-=p.xpNeed;p.lv++;p.xpNeed=5+(p.lv-1)*4;showLevelUp();}
+}
+
+// ---------- 廣告佔位（3 處：重抽 / 復活 / 結算翻倍） ----------
+let adCb=null,adTimer=null;
+function showAd(title,reward,cb){
+  const prev=G.state;G.state='ad';adCb=cb;
+  $('adTitle').textContent='🎬 '+title+'（廣告佔位）';
+  $('adReward').textContent='獎勵：'+reward;
+  $('levelPanel').classList.remove('show');
+  $('deadPanel').classList.remove('show');
+  $('endPanel').classList.remove('show');
+  $('adPanel').classList.add('show');
+  let n=3;$('adCount').textContent=n;
+  clearInterval(adTimer);
+  adTimer=setInterval(()=>{n--;
+    if(n<=0){clearInterval(adTimer);$('adPanel').classList.remove('show');
+      const f=adCb;adCb=null;if(f)f(prev);}
+    else $('adCount').textContent=n;},1000);
+}
+$('rerollBtn').onclick=()=>showAd('免費重抽三選一','重新抽 3 張升級卡',()=>showLevelUp());
+$('reviveBtn').onclick=()=>showAd('死亡復活','以 60% 生命復活一次',()=>{
+  G.revived=true;const p=G.player;p.hp=Math.round(p.maxHp*0.6);p.invuln=2;
+  G.eprojs=[];G.state='playing';banner('🌾 稻草人重新站起來了！');updateHud();});
+$('doubleBtn').onclick=()=>{if(G.doubled)return;
+  showAd('結算翻倍','葵花籽 ×2',()=>{G.doubled=true;G.seeds*=2;
+    $('endPanel').classList.add('show');fillEnd();G.state='end';});};
+
+function showDead(){
+  G.state='dead';joy=null;
+  $('deadInfo').innerHTML=`倒在第 ${G.room} 房 · 擊退 ${G.kills} 隻怪物<br>`+
+    (G.revived?'（本局已用過復活）':'可以看廣告佔位復活一次，繼續守農場');
+  $('reviveBtn').style.display=G.revived?'none':'';
+  $('deadPanel').classList.add('show');
+}
+$('giveUpBtn').onclick=()=>{$('deadPanel').classList.remove('show');endGame(false);};
+
+function fillEnd(){
+  $('stRoom').textContent=G.room+' / '+G.maxRoom;
+  $('stKill').textContent=G.kills;
+  $('stLv').textContent=G.player.lv;
+  $('stSeed').textContent=G.seeds+(G.doubled?'（已翻倍）':'');
+  $('doubleBtn').style.display=G.doubled?'none':'';
+}
+function endGame(win){
+  G.state='end';joy=null;$('levelPanel').classList.remove('show');
+  $('endTitle').textContent=win?'🏆 農場守住了！惡魔王被打退了':'🌾 農場失守，下次再來';
+  $('endInfo').textContent=win?'10 塊田全部守住，今年豐收！':'稻草人倒在第 '+G.room+' 房，農場被怪物佔領了一些…';
+  fillEnd();$('endPanel').classList.add('show');updateHud();
+}
+function startGame(){
+  G.room=1;G.kills=0;G.seeds=0;G.time=0;G.revived=false;G.doubled=false;
+  G.player=newPlayer();G.parts=[];G.texts=[];G.gems=[];G.decoys=[];
+  G.stats={shots:0,shotsWhileMoving:0,hits:0};
+  ['homePanel','endPanel','deadPanel','levelPanel'].forEach(id=>$(id).classList.remove('show'));
+  G.state='playing';spawnRoom(1);updateHud();
+}
+$('startBtn').onclick=startGame;
+$('againBtn').onclick=startGame;
+
+// ---------- HUD ----------
+function updateHud(){
+  const p=G.player;
+  $('roomPill').textContent='🌾 第 '+G.room+' / '+G.maxRoom+' 房';
+  $('lvPill').textContent='⭐ Lv.'+p.lv;
+  $('seedPill').textContent='🌻 '+G.seeds;
+  const ap=$('ammoPill');
+  ap.textContent=p.reloadT>0?'🪨 換彈中…':ammoName(p)+' '+p.ammo+' / '+p.maxAmmo;
+  ap.classList.toggle('low',p.ammo<=3||p.reloadT>0);
+  $('hpBar').style.width=clamp(p.hp/p.maxHp*100,0,100)+'%';
+  $('hpText').textContent=Math.ceil(p.hp)+' / '+p.maxHp;
+  $('xpBar').style.width=clamp(p.xp/p.xpNeed*100,0,100)+'%';
+  updateBossBar();
+}
+function updateBossBar(){
+  const boss=G.enemies.find(e=>e.type==='boss');
+  $('bossWrap').style.display=boss?'block':'none';
+  if(boss)$('bossBar').style.width=clamp(boss.hp/boss.maxHp*100,0,100)+'%';
+}
+
+// ================= 繪圖（全部程式手繪，無原作美術） =================
+function draw(){
+  ctx.save();
+  if(G.shake>0)ctx.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
+  drawField();
+  // 依 y 排序畫敵人/分身/主角
+  const actors=[];
+  for(const d of G.decoys)actors.push({y:d.y,f:()=>drawScarecrow(d.x,d.y,1,0.75,true)});
+  for(const e of G.enemies)actors.push({y:e.y,f:()=>drawEnemy(e)});
+  actors.push({y:G.player.y,f:()=>drawPlayer()});
+  actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());
+  drawProjs();
+  for(const pr of G.eprojs){ctx.fillStyle=pr.color;ctx.beginPath();
+    ctx.ellipse(pr.x,pr.y,pr.r,pr.r*0.6,Math.atan2(pr.vy,pr.vx),0,6.29);ctx.fill();
+    ctx.fillStyle='#ffffff88';ctx.beginPath();ctx.arc(pr.x-2,pr.y-2,2,0,6.29);ctx.fill();}
+  for(const g of G.gems){ctx.fillStyle='#5ee06b';ctx.strokeStyle='#2c7a1e';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(g.x,g.y-7);ctx.lineTo(g.x+5,g.y);ctx.lineTo(g.x,g.y+7);ctx.lineTo(g.x-5,g.y);
+    ctx.closePath();ctx.fill();ctx.stroke();}
+  for(const pt of G.parts){ctx.globalAlpha=1-pt.t/pt.life;ctx.fillStyle=pt.color;
+    ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r,0,6.29);ctx.fill();}
+  ctx.globalAlpha=1;
+  ctx.textAlign='center';ctx.font='800 15px sans-serif';
+  for(const t of G.texts){ctx.globalAlpha=clamp(t.life/0.8,0,1);
+    ctx.strokeStyle='#000a';ctx.lineWidth=3;ctx.strokeText(t.t,t.x,t.y);
+    ctx.fillStyle=t.color;ctx.fillText(t.t,t.x,t.y);}
+  ctx.globalAlpha=1;
+  drawFog();
+  // 搖桿
+  if(joy&&G.state==='playing'){
+    ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(joy.ox,joy.oy,42,0,6.29);ctx.stroke();
+    const dx=joy.x-joy.ox,dy=joy.y-joy.oy,d=Math.hypot(dx,dy)||1,c=Math.min(d,42);
+    ctx.fillStyle='#ffffffcc';ctx.beginPath();
+    ctx.arc(joy.ox+dx/d*c,joy.oy+dy/d*c,18,0,6.29);ctx.fill();}
+  ctx.restore();
+}
+function drawField(){
+  // 血月夜空
+  const sky=ctx.createLinearGradient(0,0,0,170);
+  sky.addColorStop(0,'#050308');sky.addColorStop(0.6,'#1a0508');sky.addColorStop(1,'#2e0a0c');
+  ctx.fillStyle=sky;ctx.fillRect(-20,-20,W+40,190);
+  // 血月（原創：暗紅月盤＋光暈）
+  const mg=ctx.createRadialGradient(330,54,6,330,54,72);
+  mg.addColorStop(0,'rgba(220,60,50,.55)');mg.addColorStop(1,'rgba(220,60,50,0)');
+  ctx.fillStyle=mg;ctx.fillRect(240,-20,180,160);
+  ctx.fillStyle='#b8a898';ctx.beginPath();ctx.arc(330,54,23,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(160,30,30,.5)';ctx.beginPath();ctx.arc(322,48,19,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(20,8,10,.85)'; // 暗雲
+  for(const[cx,cy]of[[70,42],[160,28],[248,60]]){
+    ctx.beginPath();ctx.ellipse(cx,cy,42,11,0,0,6.29);ctx.ellipse(cx+30,cy+4,28,9,0,0,6.29);ctx.fill();}
+  // 遠處枯樹剪影
+  ctx.strokeStyle='#0a0507';ctx.lineWidth=5;ctx.lineCap='round';
+  for(const[tx,ts]of[[34,1],[356,0.8]]){
+    ctx.beginPath();ctx.moveTo(tx,168);ctx.lineTo(tx+4*ts,104);ctx.stroke();
+    ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(tx+3*ts,124);ctx.lineTo(tx-22*ts,98);
+    ctx.moveTo(tx+3*ts,116);ctx.lineTo(tx+26*ts,92);
+    ctx.moveTo(tx+4*ts,104);ctx.lineTo(tx-8*ts,78);ctx.stroke();ctx.lineWidth=5;}
+  // 黑土田地
+  const g=ctx.createLinearGradient(0,150,0,H);
+  g.addColorStop(0,'#241418');g.addColorStop(0.4,'#17100f');g.addColorStop(1,'#0c0808');
+  ctx.fillStyle=g;ctx.fillRect(-20,150,W+40,H-130);
+  for(let i=0;i<7;i++){ // 耕作土行（暗）
+    ctx.fillStyle=i%2?'#00000038':'#ffffff08';
+    ctx.fillRect(0,150+i*98,W,46);}
+  ctx.strokeStyle='#3a2c22';ctx.lineWidth=2;
+  for(let x=22;x<W;x+=34)for(let y=168;y<H-40;y+=98){ // 枯苗
+    ctx.beginPath();ctx.moveTo(x,y+8);ctx.lineTo(x-4,y-6);
+    ctx.moveTo(x+6,y+8);ctx.lineTo(x+11,y-5);ctx.stroke();}
+  // 破柵欄（左右+下）
+  ctx.fillStyle='#2e1d16';
+  for(let x=4;x<W;x+=26){ctx.fillRect(x,H-46,9,34);}
+  ctx.fillRect(0,H-38,W,7);
+  for(let y=140;y<H-40;y+=30){ctx.fillRect(2,y,9,22);ctx.fillRect(W-11,y,9,22);}
+  ctx.fillRect(2,140,6,H-180);ctx.fillRect(W-8,140,6,H-180);
+  // 枯向日葵
+  for(const[fx,fy]of[[26,210],[364,250],[26,560],[364,620],[30,760],[360,780]]){
+    ctx.strokeStyle='#2c2416';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(fx,fy+26);ctx.quadraticCurveTo(fx+3,fy+10,fx+6,fy);ctx.stroke();
+    ctx.fillStyle='#4a3418';
+    for(let i=0;i<8;i++){const a=i/8*6.283;
+      ctx.beginPath();ctx.ellipse(fx+6+Math.cos(a)*9,fy+Math.sin(a)*9,5,3,a,0,6.29);ctx.fill();}
+    ctx.fillStyle='#1c1208';ctx.beginPath();ctx.arc(fx+6,fy,6,0,6.29);ctx.fill();}
+  // 稻草堆（暗）
+  for(const[hx,hy]of[[58,470],[332,470]]){
+    ctx.fillStyle='#4a3a1c';ctx.beginPath();ctx.ellipse(hx,hy,30,18,0,Math.PI,0);ctx.fill();
+    ctx.strokeStyle='#33270f';ctx.lineWidth=2;
+    for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(hx+i*11,hy);ctx.lineTo(hx+i*7,hy-17);ctx.stroke();}}
+  drawGate();
+}
+function drawGate(){
+  const gx=W/2,gy=154;
+  // 石柱 + 鐵門框
+  ctx.fillStyle='#241a1c';ctx.fillRect(gx-70,gy-52,16,72);ctx.fillRect(gx+54,gy-52,16,72);
+  ctx.fillStyle='#332226';ctx.fillRect(gx-78,gy-64,156,14);
+  ctx.fillStyle='#1a0d0f';ctx.fillRect(gx-54,gy-50,108,68); // 門洞黑底
+  ctx.font='900 14px sans-serif';ctx.textAlign='center';
+  ctx.fillStyle='#e8c9b0';
+  ctx.fillText(G.room>=G.maxRoom?'☠ 惡魔王的田':('第 '+(G.room+1)+' 塊田 →'),gx,gy-53);
+  if(G.gateOpen){
+    // 門開：紅光透出＋鐵門扇外開
+    const glow=0.5+Math.sin(G.time*6)*0.25;
+    const lg=ctx.createLinearGradient(0,gy-50,0,gy+18);
+    lg.addColorStop(0,`rgba(255,90,60,${glow})`);lg.addColorStop(1,'rgba(120,10,16,.25)');
+    ctx.fillStyle=lg;ctx.fillRect(gx-52,gy-50,104,68);
+    ctx.fillStyle='#ffe9e0';ctx.font='900 19px sans-serif';
+    ctx.fillText('⬆ 往上走',gx,gy+2);
+    for(const dir of[-1,1]){ // 鐵欄門扇
+      ctx.save();ctx.translate(gx+dir*52,gy-50);ctx.scale(dir,1);ctx.rotate(-0.85);
+      ctx.strokeStyle='#3d2c30';ctx.lineWidth=4;
+      for(let i=0;i<=4;i++){ctx.beginPath();ctx.moveTo(i*12,0);ctx.lineTo(i*12,64);ctx.stroke();}
+      ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(48,10);ctx.moveTo(0,54);ctx.lineTo(48,54);ctx.stroke();
+      ctx.restore();}
+  }else{
+    // 門關：鐵欄杆＋鎖鏈＋紅燈
+    ctx.strokeStyle='#4a343a';ctx.lineWidth=4;
+    for(let i=0;i<=8;i++){const x=gx-52+i*13;
+      ctx.beginPath();ctx.moveTo(x,gy-50);ctx.lineTo(x,gy+18);ctx.stroke();
+      ctx.fillStyle='#5e424a';ctx.beginPath();
+      ctx.moveTo(x-3,gy-50);ctx.lineTo(x,gy-58);ctx.lineTo(x+3,gy-50);ctx.closePath();ctx.fill();}
+    ctx.strokeStyle='#332226';ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(gx-54,gy-34);ctx.lineTo(gx+54,gy-34);
+    ctx.moveTo(gx-54,gy+4);ctx.lineTo(gx+54,gy+4);ctx.stroke();
+    ctx.strokeStyle='#6e5a3a';ctx.lineWidth=3;ctx.setLineDash([5,4]); // 鎖鏈
+    ctx.beginPath();ctx.moveTo(gx-40,gy-44);ctx.lineTo(gx+40,gy+12);
+    ctx.moveTo(gx+40,gy-44);ctx.lineTo(gx-40,gy+12);ctx.stroke();ctx.setLineDash([]);
+    const blink=(Math.sin(G.time*4)>0)?'#ff3b30':'#6e0a10'; // 紅警示燈
+    ctx.fillStyle=blink;ctx.shadowColor='#ff3b30';ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(gx,gy-16,5,0,6.29);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='#cbb9a3';ctx.font='800 12px sans-serif';
+    ctx.fillText('🔒 清空怪物開門',gx,gy+34);
+  }
+}
+function drawFog(){
+  // 地面霧帶（緩慢漂移）＋暗角＋低血紅暈
+  for(let i=0;i<5;i++){
+    const fy=210+i*135+Math.sin(G.time*0.35+i*1.7)*14;
+    const fx=((G.time*(9+i*3)+i*170)%(W+320))-160;
+    const fg=ctx.createRadialGradient(fx,fy,8,fx,fy,150);
+    fg.addColorStop(0,'rgba(205,195,200,.21)');fg.addColorStop(1,'rgba(200,190,195,0)');
+    ctx.fillStyle=fg;ctx.save();ctx.translate(fx,fy);ctx.scale(1,0.32);
+    ctx.beginPath();ctx.arc(0,0,150,0,6.29);ctx.fill();ctx.restore();}
+  const vg=ctx.createRadialGradient(W/2,H/2,H*0.32,W/2,H/2,H*0.72);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.62)');
+  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  const p=G.player;
+  if(G.state==='playing'&&p.hp/p.maxHp<0.3){ // 低血：紅色脈動暗角
+    const a=0.16+Math.sin(G.time*7)*0.1;
+    const rg=ctx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.7);
+    rg.addColorStop(0,'rgba(160,10,16,0)');rg.addColorStop(1,`rgba(160,10,16,${a})`);
+    ctx.fillStyle=rg;ctx.fillRect(0,0,W,H);}
+}
+// 稻草人（手繪：草帽、稻草手臂、補丁衣服、木樁）
+function drawScarecrow(x,y,face,scale,ghost){
+  ctx.save();ctx.translate(x,y);ctx.scale(face*scale,scale);
+  if(ghost)ctx.globalAlpha=0.8;
+  // 影子
+  ctx.fillStyle='#00000033';ctx.beginPath();ctx.ellipse(0,4,26,8,0,0,6.29);ctx.fill();
+  // 木樁
+  ctx.fillStyle='#8a5a2a';ctx.fillRect(-4,-52,8,56);
+  // 稻草腿
+  ctx.strokeStyle='#e8c85a';ctx.lineWidth=7;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-6,-16);ctx.lineTo(-11,2);ctx.moveTo(6,-16);ctx.lineTo(12,2);ctx.stroke();
+  // 補丁褲子
+  ctx.fillStyle='#5a6e9e';ctx.fillRect(-15,-34,30,22);
+  ctx.fillStyle='#c94f4f';ctx.fillRect(3,-28,10,10); // 紅補丁
+  // 格子襯衫（補丁衣服）
+  ctx.fillStyle='#d96b3a';ctx.beginPath();
+  ctx.moveTo(-19,-34);ctx.lineTo(-16,-68);ctx.lineTo(16,-68);ctx.lineTo(19,-34);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#b04a22';ctx.lineWidth=2;
+  for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*10,-68);ctx.lineTo(i*11,-34);ctx.stroke();}
+  ctx.beginPath();ctx.moveTo(-18,-52);ctx.lineTo(18,-52);ctx.stroke();
+  ctx.fillStyle='#7ec8f7';ctx.fillRect(-16,-46,11,11); // 藍補丁
+  // 稻草手臂（橫桿 + 草束）
+  ctx.strokeStyle='#8a5a2a';ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(-34,-62);ctx.lineTo(34,-62);ctx.stroke();
+  ctx.strokeStyle='#e8c85a';ctx.lineWidth=4;
+  for(const sx of[-34,34])for(let i=-1;i<=1;i++){
+    ctx.beginPath();ctx.moveTo(sx,-62);ctx.lineTo(sx+i*6,-48);ctx.stroke();}
+  // 頭（麻布袋）
+  ctx.fillStyle='#f2d8a0';ctx.beginPath();ctx.arc(0,-84,17,0,6.29);ctx.fill();
+  ctx.strokeStyle='#c9a86a';ctx.lineWidth=2;ctx.stroke();
+  // 縫線嘴 + 眼睛
+  ctx.fillStyle='#3a2a14';
+  ctx.beginPath();ctx.arc(-6,-88,2.6,0,6.29);ctx.arc(6,-88,2.6,0,6.29);ctx.fill();
+  ctx.strokeStyle='#3a2a14';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,-79,7,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
+  for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*5,-73);ctx.lineTo(i*5,-69);ctx.stroke();}
+  ctx.fillStyle='#ff9d8a';ctx.globalAlpha*=0.7;
+  ctx.beginPath();ctx.arc(-12,-80,4,0,6.29);ctx.arc(12,-80,4,0,6.29);ctx.fill();
+  ctx.globalAlpha=ghost?0.8:1;
+  // 草帽
+  ctx.fillStyle='#e8c85a';ctx.beginPath();ctx.ellipse(0,-97,27,8,0,0,6.29);ctx.fill();
+  ctx.beginPath();ctx.ellipse(0,-101,15,10,0,Math.PI,0);ctx.fill();
+  ctx.strokeStyle='#c94f4f';ctx.lineWidth=4;
+  ctx.beginPath();ctx.ellipse(0,-98,15.5,5,0,0,Math.PI);ctx.stroke(); // 帽帶
+  ctx.restore();
+}
+function drawPlayer(){
+  const p=G.player;
+  if(p.invuln>0&&Math.floor(G.time*16)%2===0)ctx.globalAlpha=0.45;
+  drawScarecrow(p.x,p.y,p.face,1,false);
+  ctx.globalAlpha=1;
+  // 彈弓（Y 形木叉 + 橡皮筋拉伸動畫）
+  const hx=p.x+30*p.face,hy=p.y-58;
+  const stretch=p.slingAnim>0?Math.sin(p.slingAnim*Math.PI)*16:4; // 發射時拉伸回彈
+  const aim=nearestEnemy(p,null);
+  let ax=p.face,ay=-0.4;
+  if(aim){const d=Math.hypot(aim.x-hx,aim.y-hy)||1;ax=(aim.x-hx)/d;ay=(aim.y-hy)/d;}
+  ctx.strokeStyle='#6b4420';ctx.lineWidth=5;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(hx,hy+14);ctx.lineTo(hx,hy);ctx.stroke(); // 握把
+  const f1x=hx-ax*4-ay*9,f1y=hy-ay*4+ax*9,f2x=hx-ax*4+ay*9,f2y=hy-ay*4-ax*9;
+  ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(f1x,f1y-6);
+  ctx.moveTo(hx,hy);ctx.lineTo(f2x,f2y-6);ctx.stroke(); // Y 叉
+  const px=hx-ax*stretch,py=hy-6-ay*stretch; // 皮兜位置（往後拉）
+  ctx.strokeStyle='#c94f4f';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(f1x,f1y-6);ctx.lineTo(px,py);ctx.lineTo(f2x,f2y-6);ctx.stroke();
+  ctx.fillStyle='#8a8a8a';ctx.beginPath();ctx.arc(px,py,5,0,6.29);ctx.fill(); // 待發石子
+  // 狀態圈：移動=紅叉提示、停下=綠圈
+  ctx.strokeStyle=p.moving?'#ff3b30':'#d8c9a3';ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(p.x,p.y+4,30,10,0,0,6.29);ctx.stroke();
+  if(p.moving){ctx.fillStyle='#ff5a4e';ctx.font='900 15px sans-serif';ctx.textAlign='center';
+    ctx.strokeStyle='#000a';ctx.lineWidth=3;
+    ctx.strokeText('移動中不射擊',p.x,p.y-122);ctx.fillText('移動中不射擊',p.x,p.y-122);}
+}
+function drawProjs(){
+  for(const pr of G.projs){
+    // 落點標記 + 影子（弧線感）
+    ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.ellipse(pr.tx,pr.ty,15,6,0,0,6.29);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#00000044';ctx.beginPath();
+    ctx.ellipse(pr.x,pr.y,7,3,0,0,6.29);ctx.fill();
+    // 弧線軌跡點
+    ctx.fillStyle='#ffffffaa';
+    for(let i=1;i<=4;i++){const t=Math.max(0,pr.t-i*0.06);
+      const tx=pr.sx+(pr.tx-pr.sx)*t,ty=pr.sy+(pr.ty-pr.sy)*t-Math.sin(t*Math.PI)*pr.arc;
+      ctx.beginPath();ctx.arc(tx,ty,2.4,0,6.29);ctx.fill();}
+    // 彈體（依高度放大）
+    const s=1+pr.z/130,by=pr.y-pr.z;
+    ctx.save();ctx.translate(pr.x,by);ctx.scale(s,s);ctx.rotate(pr.t*9);
+    if(pr.kind==='melon'){ctx.fillStyle='#2e9e4f';ctx.beginPath();ctx.ellipse(0,0,13,10,0,0,6.29);ctx.fill();
+      ctx.strokeStyle='#1c6b33';ctx.lineWidth=2.5;
+      for(const o of[-6,0,6]){ctx.beginPath();ctx.ellipse(o,0,3.5,10,0,0,6.29);ctx.stroke();}}
+    else if(pr.kind==='pumpkin'){ctx.fillStyle='#ff8c1a';ctx.beginPath();ctx.ellipse(0,0,11,9,0,0,6.29);ctx.fill();
+      ctx.strokeStyle='#d96b00';ctx.lineWidth=2;
+      for(const o of[-5,0,5]){ctx.beginPath();ctx.ellipse(o,0,3,9,0,0,6.29);ctx.stroke();}
+      ctx.fillStyle='#3e7a24';ctx.fillRect(-2,-13,4,5);}
+    else if(pr.kind==='chili'){ctx.fillStyle='#e02a1e';ctx.beginPath();
+      ctx.ellipse(0,0,11,4.5,0.6,0,6.29);ctx.fill();
+      ctx.fillStyle='#3e7a24';ctx.beginPath();ctx.arc(-8,-4,3.5,0,6.29);ctx.fill();}
+    else{ctx.fillStyle='#9a9a9a';ctx.beginPath();ctx.arc(0,0,7,0,6.29);ctx.fill();
+      ctx.fillStyle='#c8c8c8';ctx.beginPath();ctx.arc(-2,-2,3,0,6.29);ctx.fill();}
+    ctx.restore();
+  }
+}
+function drawEnemy(e){
+  const p=G.player,face=(e.x<p.x)?1:-1;
+  ctx.save();ctx.translate(e.x,e.y);
+  ctx.fillStyle='#00000033';ctx.beginPath();ctx.ellipse(0,e.r*0.85,e.r*0.95,e.r*0.32,0,0,6.29);ctx.fill();
+  if(e.flash>0){ctx.shadowColor='#fff';ctx.shadowBlur=16;}
+  const flap=Math.sin(e.t*10+e.seedPhase);
+  const bob=Math.sin(e.t*4+e.seedPhase)*4;
+  if(e.type==='ghost'){ // 幽靈：白布飄浮、波浪下緣
+    ctx.translate(0,bob);ctx.globalAlpha=.92;
+    ctx.fillStyle='#eef2ff';
+    ctx.beginPath();ctx.arc(0,-6,19,Math.PI,0);
+    ctx.lineTo(19,14);
+    for(let i=0;i<4;i++){const x=19-i*9.5;ctx.quadraticCurveTo(x-4.75,20+((i%2)?-4:3),x-9.5,14);}
+    ctx.lineTo(-19,-6);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#c9d4ff';ctx.beginPath();ctx.ellipse(-8,8,7,11,0.2,0,6.29);ctx.fill();
+    ctx.fillStyle='#241a44';
+    ctx.beginPath();ctx.ellipse(-7,-8,3.4,5,0,0,6.29);ctx.ellipse(7,-8,3.4,5,0,0,6.29);ctx.fill();
+    ctx.beginPath();ctx.ellipse(0,3,4.5,6,0,0,6.29);ctx.fill(); // 驚嚇嘴
+    ctx.fillStyle='rgba(255,150,180,.55)';
+    ctx.beginPath();ctx.arc(-13,1,4,0,6.29);ctx.arc(13,1,4,0,6.29);ctx.fill();
+    ctx.globalAlpha=1;
+    if(e.state==='dive'){ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;
+      for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-face*22,-8+i*9);ctx.lineTo(-face*38,-8+i*9);ctx.stroke();}}
+  }else if(e.type==='skeleton'){ // 骷髏：骷髏頭+肋骨+骨刀
+    ctx.scale(face,1);
+    if(e.state==='aim')ctx.translate(rand(-1.5,1.5),0);
+    ctx.strokeStyle='#e8e4d8';ctx.lineWidth=5;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(0,18);ctx.stroke(); // 脊椎
+    ctx.lineWidth=3.5;
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(0,2+i*6,11-i*1.5,0.15*Math.PI,0.85*Math.PI);ctx.stroke();} // 肋骨
+    ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(0,18);ctx.lineTo(-10,32);ctx.moveTo(0,18);ctx.lineTo(11,32);ctx.stroke(); // 腿骨
+    ctx.beginPath();ctx.moveTo(0,2);ctx.lineTo(-17,12);ctx.stroke(); // 左臂
+    ctx.beginPath();ctx.moveTo(0,2);ctx.lineTo(16,-6);ctx.stroke(); // 右臂舉刀
+    ctx.strokeStyle='#cfc9b8';ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(16,-6);ctx.lineTo(30,-20);ctx.stroke(); // 骨刀
+    ctx.fillStyle='#f2eee2';ctx.beginPath();ctx.arc(2,-18,15,0,6.29);ctx.fill(); // 頭骨
+    ctx.fillRect(-6,-8,17,8); // 下顎
+    ctx.fillStyle='#1c1c26';
+    ctx.beginPath();ctx.arc(-3,-19,4.6,0,6.29);ctx.arc(9,-19,4.6,0,6.29);ctx.fill();
+    ctx.fillStyle='#ff3d3d';
+    ctx.beginPath();ctx.arc(-3,-19,1.9,0,6.29);ctx.arc(9,-19,1.9,0,6.29);ctx.fill();
+    ctx.fillStyle='#1c1c26';ctx.beginPath();
+    ctx.moveTo(3,-13);ctx.lineTo(6,-8);ctx.lineTo(0,-8);ctx.closePath();ctx.fill(); // 鼻孔
+    ctx.strokeStyle='#8a8574';ctx.lineWidth=1.6;
+    for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-3+i*4.5,-7);ctx.lineTo(-3+i*4.5,-1);ctx.stroke();} // 牙
+    if(e.state==='aim'){ctx.fillStyle='#ff3d3d';ctx.font='900 20px sans-serif';ctx.textAlign='center';
+      ctx.fillText('!',0,-42);}
+  }else if(e.type==='demon'||e.type==='boss'){ // 惡魔/惡魔王：紅身、角、蝠翼、尾巴
+    const s=e.type==='boss'?2.05:1;ctx.scale(face*s,s);ctx.translate(0,bob*0.5);
+    ctx.fillStyle='#5e1a2e'; // 蝠翼
+    for(const dir of[-1,1]){ctx.beginPath();
+      ctx.moveTo(dir*8,-8);
+      ctx.quadraticCurveTo(dir*34,-26-flap*5,dir*40,-6-flap*5);
+      ctx.quadraticCurveTo(dir*30,-10,dir*30,2);
+      ctx.quadraticCurveTo(dir*20,-4,dir*16,6);
+      ctx.closePath();ctx.fill();}
+    ctx.strokeStyle='#8a2432';ctx.lineWidth=4;ctx.lineCap='round'; // 尾巴
+    ctx.beginPath();ctx.moveTo(-10,14);ctx.quadraticCurveTo(-26,20,-24,6);ctx.stroke();
+    ctx.fillStyle='#c22e3e';ctx.beginPath();
+    ctx.moveTo(-24,0);ctx.lineTo(-29,-8);ctx.lineTo(-19,-6);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#c22e3e';ctx.beginPath();ctx.ellipse(0,4,17,18,0,0,6.29);ctx.fill(); // 身體
+    ctx.fillStyle='#e86a5a';ctx.beginPath();ctx.ellipse(2,10,10,11,0,0,6.29);ctx.fill();
+    ctx.strokeStyle='#a32434';ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(-13,0);ctx.lineTo(-24,12);ctx.moveTo(13,0);ctx.lineTo(24,10);ctx.stroke(); // 手臂
+    ctx.fillStyle='#f2d8a8'; // 爪
+    for(const cx of[-24,24])for(let i=-1;i<=1;i++){ctx.beginPath();
+      ctx.moveTo(cx+i*4,12);ctx.lineTo(cx+i*4+2,19);ctx.lineTo(cx+i*4+4,12);ctx.closePath();ctx.fill();}
+    ctx.fillStyle='#d93a4a';ctx.beginPath();ctx.arc(0,-17,15,0,6.29);ctx.fill(); // 頭
+    ctx.fillStyle='#f2d8a8'; // 角
+    for(const dir of[-1,1]){ctx.beginPath();
+      ctx.moveTo(dir*9,-27);ctx.quadraticCurveTo(dir*20,-36,dir*17,-46);
+      ctx.quadraticCurveTo(dir*11,-38,dir*5,-30);ctx.closePath();ctx.fill();}
+    ctx.fillStyle='#ffe14d'; // 眼
+    ctx.beginPath();ctx.ellipse(-6,-19,3.6,2.6,-0.4,0,6.29);ctx.ellipse(6,-19,3.6,2.6,0.4,0,6.29);ctx.fill();
+    ctx.fillStyle='#1c1c1c';
+    ctx.beginPath();ctx.arc(-6,-19,1.5,0,6.29);ctx.arc(6,-19,1.5,0,6.29);ctx.fill();
+    ctx.fillStyle='#5e1220';ctx.beginPath();ctx.ellipse(0,-9,7,4,0,0,6.29);ctx.fill(); // 嘴
+    ctx.fillStyle='#fff';
+    for(const tx of[-5,5]){ctx.beginPath();ctx.moveTo(tx-2,-12);ctx.lineTo(tx,-5);ctx.lineTo(tx+2,-12);ctx.closePath();ctx.fill();} // 獠牙
+    if(e.type==='boss'){ // 惡魔王冠
+      ctx.fillStyle='#ffd94d';ctx.beginPath();
+      ctx.moveTo(-13,-30);ctx.lineTo(-11,-43);ctx.lineTo(-5,-33);ctx.lineTo(0,-46);
+      ctx.lineTo(5,-33);ctx.lineTo(11,-43);ctx.lineTo(13,-30);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#ff3d7e';ctx.beginPath();ctx.arc(0,-33,3,0,6.29);ctx.fill();}
+  }
+  ctx.restore();
+  // 燃燒標記
+  if(e.burn>0){ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText('🔥',e.x,e.y-e.r-16);}
+  // 血條（非 Boss）
+  if(e.type!=='boss'&&e.hp<e.maxHp){
+    ctx.fillStyle='#00000088';ctx.fillRect(e.x-18,e.y-e.r-13,36,5);
+    ctx.fillStyle='#c8102e';ctx.fillRect(e.x-18,e.y-e.r-13,36*clamp(e.hp/e.maxHp,0,1),5);}
+  // 名稱標籤
+  ctx.font='700 11px sans-serif';ctx.textAlign='center';
+  ctx.strokeStyle='#000a';ctx.lineWidth=3;
+  const label=ETYPES[e.type].label;
+  ctx.strokeText(label,e.x,e.y+e.r+15);ctx.fillStyle='#fff';ctx.fillText(label,e.x,e.y+e.r+15);
+}
+
+// ---------- 試玩驗證用 debug（無 UI 入口） ----------
+window.__game=G;
+G.debug={
+  state:()=>({state:G.state,room:G.room,kills:G.kills,seeds:G.seeds,
+    hp:Math.round(G.player.hp),lv:G.player.lv,moving:G.player.moving,
+    enemies:G.enemies.length,enemyTypes:G.enemies.map(e=>e.type),
+    projs:G.projs.length,gateOpen:G.gateOpen,stats:{...G.stats},
+    upgrades:{...G.player.upgrades},
+    dmg:Math.round(G.player.dmg),fireRate:+G.player.fireRate.toFixed(2),
+    speed:Math.round(G.player.speed),corn:G.player.corn,pumpkin:G.player.pumpkin,
+    bee:G.player.bee,chili:G.player.chili,melon:G.player.melon,decoyLv:G.player.decoyLv,
+    bossHp:(()=>{const b=G.enemies.find(e=>e.type==='boss');return b?Math.round(b.hp):null;})(),ammo:G.player.ammo,maxAmmo:G.player.maxAmmo,reloading:G.player.reloadT>0}),
+  gainXp:n=>gainXp(n),
+  gotoRoom:n=>{G.room=n;G.player.x=W/2;G.player.y=H-190;G.state='playing';
+    ['levelPanel','deadPanel','endPanel','homePanel'].forEach(id=>$(id).classList.remove('show'));
+    spawnRoom(n);},
+  setDmg:n=>{G.player.dmg=n;},
+  hurt:n=>{G.player.invuln=0;hurtPlayer(n);},
+  clearRoom:()=>{for(const e of[...G.enemies])damageEnemy(e,99999);},
+  pickCard:i=>pickUpgrade(i),
+  cards:()=>currentCards.map(c=>c.id),
+};
+updateHud();
+</script>
+</body>
+</html>
