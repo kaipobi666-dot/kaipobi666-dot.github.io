@@ -196,6 +196,27 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 <button class="btn btn-ghost" id="copyBtn" type="button">複製貼文文案</button>
 </div>
 <p class="status" id="copyStatus"></p>
+<div id="breezyBox" style="margin-top:14px;border-top:1px solid rgba(128,128,128,.35);padding-top:12px">
+<label>台灣腔 AI 旁白試聽（BreezyVoice，可選）</label>
+<div class="chips" id="breezyToggle">
+<button class="chip" type="button" data-breezy="off" aria-pressed="true">關閉（預設）</button>
+<button class="chip" type="button" data-breezy="on" aria-pressed="false">開啟台灣腔旁白</button>
+</div>
+<div id="breezyPanel" hidden>
+<p class="hint" style="color:#c0392b"><b>警告：開啟後第一次使用要下載約 500 MB 模型</b>，用手機網路會吃很多流量、可能要等好幾分鐘，建議連 Wi-Fi 再開。模型在你的瀏覽器本機跑（WebGPU），文字不會上傳。iPhone Safari 若不支援 WebGPU 會載入失敗，不影響其他功能。</p>
+<label>旁白聲線（男生用男聲、女生用女聲）</label>
+<div class="chips" id="breezyVoice">
+<button class="chip" type="button" data-voice="female_zh" aria-pressed="true">女聲</button>
+<button class="chip" type="button" data-voice="male_zh" aria-pressed="false">男聲</button>
+</div>
+<div class="btn-row">
+<button class="btn btn-ghost" id="breezyBtn" type="button">生成台灣腔旁白</button>
+</div>
+<p class="status" id="breezyStatus"></p>
+<audio id="breezyAudio" controls style="width:100%;margin-top:8px" hidden></audio>
+<p class="hint">生成後按上方播放器試聽；播放影片預覽時也會同步播這段旁白。旁白是 AI 合成聲音，發布到 IG／Threads／Facebook 請開啟平台 AI 標籤。模型 BreezyVoice（MediaTek Research，Apache-2.0），瀏覽器版 gnehs/BreezyVoice-ONNX。</p>
+</div>
+</div>
 </section>
 
 
@@ -1122,6 +1143,73 @@ function refreshAll(){ refreshScript(); refreshCopy(); drawFrame(0.6);}
 refreshChips();
 refreshAll();
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ drawFrame(0.6);});
+</script>
+<script>
+/* BreezyVoice 瀏覽器版台灣腔旁白（Apache-2.0）：開關預設關，開啟確認後才懶載入約500MB模型 */
+(function(){
+var enabled=false, voice="female_zh", tts=null, loading=null;
+window.__breezyAudioUrl=null;
+function $(id){return document.getElementById(id);}
+function setChips(id,attr,val){var bs=$(id).querySelectorAll("button");for(var i=0;i<bs.length;i++)bs[i].setAttribute("aria-pressed",bs[i].getAttribute(attr)===val?"true":"false");}
+$("breezyToggle").addEventListener("click",function(e){
+ var b=e.target.closest("button"); if(!b)return;
+ if(b.getAttribute("data-breezy")==="on"){
+   if(!enabled && !confirm("開啟台灣腔旁白，第一次生成要下載約 500 MB 模型，可能等好幾分鐘，建議連 Wi-Fi。確定開啟？"))return;
+   enabled=true; $("breezyPanel").hidden=false;
+ }else{ enabled=false; $("breezyPanel").hidden=true; }
+ setChips("breezyToggle","data-breezy",enabled?"on":"off");
+});
+$("breezyVoice").addEventListener("click",function(e){
+ var b=e.target.closest("button"); if(!b)return;
+ voice=b.getAttribute("data-voice"); setChips("breezyVoice","data-voice",voice);
+});
+$("breezyBtn").addEventListener("click",async function(){
+ var st=$("breezyStatus"), btn=$("breezyBtn");
+ if(!enabled){st.textContent="請先開啟台灣腔旁白開關。";return;}
+ btn.disabled=true;
+ try{
+   if(!("gpu" in navigator)) throw new Error("這個瀏覽器不支援 WebGPU（iPhone Safari 常見），無法在本機跑模型。其他功能不受影響，正式交片仍會加錄台灣腔旁白。");
+   if(!tts){
+     st.textContent="下載模型中（約 500 MB，請連 Wi-Fi、不要關頁面）…";
+     if(!loading) loading=import("https://huggingface.co/gnehs/BreezyVoice-ONNX/resolve/main/example/breezyvoice.js");
+     var mod=await loading;
+     window.__breezyMod=mod;
+     tts=await mod.BreezyVoice.load({onProgress:function(f){st.textContent="下載模型中："+f+"（約 500 MB，請耐心等）…";}});
+   }
+   var lines=(typeof scriptLines==="function")?scriptLines():[];
+   var text=lines.join("").replace(/\s+/g,"");
+   if(!text) throw new Error("旁白稿是空的，先填店名和商品。");
+   var sentences=text.split(/(?<=[。！？])/).filter(function(x){return x.trim();});
+   st.textContent="生成旁白中（"+(voice==="male_zh"?"男聲":"女聲")+"，共 "+sentences.length+" 句）…";
+   var chunks=[], total=0;
+   for(var i=0;i<sentences.length;i++){
+     var samples=await tts.synthesize(sentences[i],voice,{flowSteps:5});
+     chunks.push(samples); total+=samples.length;
+     st.textContent="生成旁白中… "+(i+1)+"／"+sentences.length+" 句";
+   }
+   var all=new Float32Array(total), off=0;
+   chunks.forEach(function(c){all.set(c,off);off+=c.length;});
+   var url=URL.createObjectURL(window.__breezyMod.toWav(all));
+   if(window.__breezyAudioUrl) URL.revokeObjectURL(window.__breezyAudioUrl);
+   window.__breezyAudioUrl=url;
+   var au=$("breezyAudio"); au.src=url; au.hidden=false;
+   st.textContent="旁白生成完成（約 "+(total/22050).toFixed(1)+" 秒），按播放器試聽；播放預覽時會同步播。";
+   au.play().catch(function(){});
+ }catch(err){
+   st.textContent="台灣腔旁白載入／生成失敗："+(err&&err.message?err.message:err)+"。不影響其他功能，可改用上方一般試聽，或訂購正式版交片加錄。";
+   tts=null; loading=null;
+ }finally{ btn.disabled=false; }
+});
+/* 預覽同步播旁白 */
+var playBtn=$("playBtn");
+if(playBtn) playBtn.addEventListener("click",function(){
+ var au=$("breezyAudio");
+ if(window.__breezyAudioUrl && au && !au.hidden){
+   if(playBtn.textContent.indexOf("停止")>=0){ au.currentTime=0; au.play().catch(function(){}); }
+   else au.pause();
+ }
+});
+})();
 </script>
 </body>
 </html>
