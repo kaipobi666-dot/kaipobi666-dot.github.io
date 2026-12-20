@@ -120,9 +120,9 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 <header class="hero">
 <div>
 <h1>小波快剪，<em>先免費試做</em></h1>
-<p>上傳商品照、填店名和賣點，自動排成直式廣告影片：動態照片、大字幕、配樂與價格牌。免費試做版預覽與匯出都帶浮水印；滿意再解鎖工具使用權，一個月內自己做、不限支數、無浮水印匯出。</p>
+<p>上傳商品照、填店名和賣點，自動排成直式廣告影片：動態照片、大字幕、配樂與價格牌。免費試做版預覽與匯出都帶浮水印；滿意再儲值，儲 299 得 4 支額度，一支無浮水印扣 99 元。</p>
 </div>
-<div class="price-chip">免費試做 <b>有浮水印</b><br><span>解鎖工具 NT$299／月・無浮水印不限支數</span></div>
+<div class="price-chip">免費試做 <b>有浮水印</b><br><span>儲值 NT$299 得 4 支額度・一支無浮水印扣 99 元</span></div>
 </header>
 
 <div class="grid">
@@ -170,7 +170,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 <div class="chips" id="durations"></div>
 <div class="trial-note">
 <b>免費試做版帶浮水印</b>
-<span>未解鎖時預覽與匯出都顯示「試做版」浮水印；輸入解鎖碼後，本裝置 30 天內匯出影片與海報都無浮水印。</span>
+<span>未解鎖時預覽與匯出都顯示「試做版」浮水印；兌換儲值碼得 4 支額度，匯出一支無浮水印扣 1 支。</span>
 </div>
 </section>
 
@@ -224,7 +224,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 <p class="hint">賣的是工具使用權，不是逐支代做：先免費試做，喜歡再解鎖，一個月內自己做多少支都可以。</p>
 <div class="sell">
 <div><b>免費試做</b><span>預覽、匯出影片與海報都帶「試做版」浮水印；匯出含配樂與字幕，不含旁白聲音。</span></div>
-<div><b>NT$299／月 解鎖工具</b><span>輸入解鎖碼後，本裝置 30 天內匯出影片與海報無浮水印、不限支數。到期自動回到試做版，可再續購。</span></div>
+<div><b>儲值金 NT$299 得 4 支</b><span>一支無浮水印影片扣 99 元（1 支額度），儲 299 得 4 支額度。免費試做帶浮水印，額度用完回到試做版，可再儲值。付款未接通，先填表單人工發碼。</span></div>
 <div><b>代做加購 NT$299／支</b><span>沒時間自己做，可加購代做交片：含台灣腔旁白與配樂、無浮水印，確認需求後才收款。</span></div>
 </div>
 <p class="hint"><b>誠實說明：線上付款尚未接通。</b>目前先填表單申請解鎖，確認後提供付款方式，付款確認後寄解鎖碼到你的信箱；不會在表單要求信用卡號或密碼。</p>
@@ -232,7 +232,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 <label for="unlockCode" style="margin-top:16px">已有解鎖碼？在這裡輸入</label>
 <div class="btn-row">
 <input type="text" id="unlockCode" placeholder="例如 XIAOBO-XXXX-XXXX-XXXX" autocomplete="off" style="flex:1">
-<button class="btn btn-primary" id="unlockBtn" type="button">解鎖 30 天</button>
+<button class="btn btn-primary" id="unlockBtn" type="button">兌換 4 支額度</button>
 </div>
 <p class="status" id="unlockStatus"></p>
 </section>
@@ -249,7 +249,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 </div>
 <a class="download" id="downloadLink" download="shop-ad.mp4">⬇ 下載影片</a>
 </div>
-<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。未解鎖匯出帶浮水印，解鎖後 30 天內無浮水印；工具匯出含配樂與字幕、不含旁白聲音，含旁白成品請加購代做。iPhone 匯出 MP4；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。</p>
+<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。未解鎖匯出帶浮水印，有額度時匯出無浮水印並扣 1 支（99 元）；工具匯出含配樂與字幕、不含旁白聲音，含旁白成品請加購代做。iPhone 匯出 MP4；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。</p>
 </div>
 </div>
 <footer><b>隱私說明：</b>照片只在你的瀏覽器本機處理，不會上傳到任何伺服器。</footer>
@@ -261,13 +261,14 @@ var $ = function(id){ return document.getElementById(id);};
 /* 工具解鎖：付款未接通，先表單申請、人工確認後寄解鎖碼；頁面只存雜湊不存明碼。
    解鎖狀態存本裝置 localStorage 30 天；共用解鎖碼轉傳與改裝置時間無法完全防止，正式付款/帳號上線後改一人一碼。 */
 var UNLOCK_HASH = "d0204514ce2d0ccb29a7da1844602cc96a8751639047bbfd5365432a6a912a68";
-function unlockUntil(){ try{ return parseInt(localStorage.getItem("xiaoboUnlockUntil")||"0",10)||0; }catch(e){ return 0; } }
-function isUnlocked(){ return unlockUntil() > Date.now(); }
+function credits(){ try{ return parseInt(localStorage.getItem("xiaoboCredits")||"0",10)||0; }catch(e){ return 0; } }
+function setCredits(n){ try{ localStorage.setItem("xiaoboCredits",String(Math.max(0,n))); }catch(e){} }
+function isUnlocked(){ return credits() > 0; }
 function unlockMsg(){
   var el = $("unlockStatus"); if(!el) return;
   el.textContent = isUnlocked()
-    ? "已解鎖：無浮水印匯出到 " + new Date(unlockUntil()).toLocaleDateString("zh-TW") + "（本裝置）。"
-    : "目前是免費試做版（帶浮水印）。填表單申請後，輸入寄到信箱的解鎖碼即可解鎖 30 天。";
+    ? "剩餘額度 " + credits() + " 支（一支無浮水印扣 99 元）。"
+    : "目前是免費試做版（帶浮水印）。填表單申請後，輸入寄到信箱的解鎖碼即可兌換 4 支額度。";
 }
 function sha256Hex(text){
   return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function(buf){
@@ -282,7 +283,7 @@ document.addEventListener("DOMContentLoaded", function(){
     if(!code){ $("unlockStatus").textContent = "請先輸入解鎖碼。"; return; }
     sha256Hex(code).then(function(h){
       if(h === UNLOCK_HASH){
-        try{ localStorage.setItem("xiaoboUnlockUntil", String(Date.now()+30*24*3600*1000)); }catch(e){}
+        if(localStorage.getItem("xiaoboCodeUsed")){ $("unlockStatus").textContent="此碼已在本裝置兌換過。"; return; } localStorage.setItem("xiaoboCodeUsed","1"); setCredits(credits()+4);
         unlockMsg(); refreshAll();
       } else {
         $("unlockStatus").textContent = "解鎖碼不正確，請確認信箱收到的解鎖碼。";
@@ -624,7 +625,7 @@ link.download = d.shop + "-廣告影片-試做版." + ext;
 link.textContent = (isUnlocked() ? "⬇ 下載影片（無浮水印・" : "⬇ 下載試做影片（") + ext.toUpperCase() + "・" +
       (blob.size >= 1048576 ? (blob.size/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(blob.size/1024)) + " KB") + "）";
 link.classList.add("show");
-setStatus(isUnlocked() ? "<b>匯出完成！</b>無浮水印，點下方綠色按鈕下載。" : "<b>試做版匯出完成！</b>影片帶浮水印，點下方綠色按鈕下載；滿意後可解鎖工具。" +
+if(isUnlocked()){ setCredits(credits()-1); unlockMsg(); } setStatus(isUnlocked()||credits()>=0 && localStorage.getItem("xiaoboCodeUsed") ? "<b>匯出完成！</b>已扣 1 支額度（99 元），剩餘 "+credits()+" 支，點下方綠色按鈕下載。" : "<b>試做版匯出完成！</b>影片帶浮水印，點下方綠色按鈕下載；滿意後可解鎖工具。" +
 (ext === "webm"? "（WebM 若無法上傳 IG，請用 iPhone Safari 再匯出一次取得 MP4）": ""));
 $("progBar").style.width = "100%";
 };
@@ -1043,7 +1044,7 @@ $("posterDl").addEventListener("click", function(){
   a.download = inputs().shop + (isUnlocked() ? "-海報.png" : "-海報-試做版.png");
   a.href = $("poster").toDataURL("image/png");
   a.click();
-  $("posterStatus").textContent = isUnlocked() ? "海報已下載（無浮水印）。" : "試做海報已下載（帶浮水印）。解鎖工具 NT$299／月後無浮水印下載。";
+  $("posterStatus").textContent = isUnlocked() ? "海報已下載（無浮水印）。" : "試做海報已下載（帶浮水印）。儲值 NT$299 得 4 支額度後無浮水印下載。";
 });
 Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function(btn){
   btn.addEventListener("click", function(){
