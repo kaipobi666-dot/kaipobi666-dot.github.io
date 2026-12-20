@@ -55,7 +55,7 @@
   .chBtn.sel{background:linear-gradient(#8a1018,#5e0a10);color:#ffe9e0;border-color:#ff5040}
   .chBtn.lock{opacity:.38}
   #roomRow{display:flex;gap:5px;justify-content:center;margin-top:8px;flex-wrap:wrap}
-  .rmBtn{width:30px;height:30px;border-radius:4px;background:#160809;color:#cbb9a3;border:1px solid #5e141a;font-weight:800;cursor:pointer}
+  .rmBtn{width:34px;height:30px;font-size:13px;border-radius:4px;background:#160809;color:#cbb9a3;border:1px solid #5e141a;font-weight:800;cursor:pointer}
   .rmBtn.sel{background:#c8102e;color:#fff}
   .rmBtn.lock{opacity:.3}
   #saveInfo{font-size:12.5px;color:#a88f7a;margin-top:8px}
@@ -84,14 +84,14 @@
   <div class="panel show" id="homePanel">
     <div style="font-size:14px;letter-spacing:6px;color:#c22e3e">原創原型 · 未發布</div>
     <h1>稻草人彈弓傳奇</h1>
-    <p style="margin-top:8px">血月之下，幽靈、骷髏、惡魔爬進農場。<br>你是守田的稻草人，彈藥有限，守住 10 塊田——活下去。</p>
+    <p style="margin-top:8px">血月之下，幽靈、骷髏、惡魔爬進農場。<br>你是守田的稻草人，彈藥有限，守住整章農田——活下去。</p>
     <div class="feat">
       🎯 <b>移動中也能射擊</b>，邊走位邊自動拉彈弓<br>
       🪨 彈藥 <b>12 發</b>，打完自動換彈（換彈時不能射）<br>
       🎯 彈藥<b>直射預判</b>怪物走位，直線命中<br>
       🌽 升級三選一：核心技能池 37 種（彈道/元素/召喚/防禦…）<br>
-      🗺️ 闖關模式：3 章節 × 10 房，進度自動存檔<br>
-      👹 第 10 房挑戰惡魔王
+      🗺️ 闖關模式：3 章節 × 25 房，進度自動存檔<br>
+      👹 每章最後一房挑戰 Boss
     </div>
     <div id="chapterSelect" style="width:100%;margin-top:12px"></div>
     <button class="btn" id="startBtn">▶ 開始守農場</button>
@@ -157,15 +157,15 @@ const easeInOut=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 // ---------- 遊戲狀態 ----------
 const G={
   state:'home', // home playing levelup ad dead end
-  room:1, maxRoom:10, chapter:1, kills:0, seeds:0, time:0, seedsSaved:false,
+  room:1, maxRoom:25, chapter:1, kills:0, seeds:0, time:0, seedsSaved:false,
   player:null, enemies:[], projs:[], eprojs:[], parts:[], texts:[], gems:[], decoys:[],
   gateOpen:false, revived:false, doubled:false, shake:0,
   stats:{shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0},
 };
 const CHAPTERS=[
- {name:'血月農場',boss:'惡魔王',hpMul:1,spdMul:1,seedMul:1},
- {name:'枯骨荒原',boss:'骷髏魔王',hpMul:1.7,spdMul:1.08,seedMul:1.6},
- {name:'惡魔巢穴',boss:'地獄魔君',hpMul:2.6,spdMul:1.16,seedMul:2.4}];
+ {name:'血月農場',boss:'惡魔王',rooms:25,hpMul:1,spdMul:1,seedMul:1},
+ {name:'枯骨荒原',boss:'骷髏魔王',rooms:25,hpMul:1.7,spdMul:1.08,seedMul:1.6},
+ {name:'惡魔巢穴',boss:'地獄魔君',rooms:25,hpMul:2.6,spdMul:1.16,seedMul:2.4}];
 const SAVE_KEY='scarecrow-save-v1';
 let SAVE={unlockedChapter:1,progress:{1:1},cleared:[],totalSeeds:0,runs:0};
 try{const raw=localStorage.getItem(SAVE_KEY);if(raw)SAVE={...SAVE,...JSON.parse(raw)};}catch(e){}
@@ -176,9 +176,9 @@ function renderChapterSelect(){
   el.innerHTML='<div class="chRow">'+CHAPTERS.map((c,i)=>{
     const n=i+1,lock=n>SAVE.unlockedChapter,clear=SAVE.cleared.includes(n);
     return `<button class="chBtn ${n===selChapter?'sel':''} ${lock?'lock':''}" data-ch="${n}">${lock?'🔒':'🗺️'} 第${n}章<br>${c.name}${clear?' ✅':''}</button>`;}).join('')+'</div>'
-    +'<div id="roomRow">'+Array.from({length:10},(_,i)=>{const r=i+1;
+    +'<div id="roomRow">'+Array.from({length:CHAPTERS[selChapter-1].rooms},(_,i)=>{const r=i+1;
       const unlock=SAVE.progress[selChapter]||1,lock=r>unlock&&!SAVE.cleared.includes(selChapter);
-      return `<button class="rmBtn ${r===selRoom?'sel':''} ${lock?'lock':''}" data-rm="${r}">${r===10?'👹':r}</button>`;}).join('')+'</div>'
+      return `<button class="rmBtn ${r===selRoom?'sel':''} ${lock?'lock':''}" data-rm="${r}">${r===CHAPTERS[selChapter-1].rooms?'👹':r}</button>`;}).join('')+'</div>'
     +`<div id="saveInfo">存檔：第${selChapter}章 ${CHAPTERS[selChapter-1].name} · 已解鎖到第 ${SAVE.progress[selChapter]||1} 房 · 累計葵花籽 🌻${SAVE.totalSeeds} · 出戰 ${SAVE.runs} 次</div>`;
   el.querySelectorAll('.chBtn').forEach(b=>b.onclick=()=>{const n=+b.dataset.ch;
     if(n>SAVE.unlockedChapter)return;selChapter=n;selRoom=SAVE.progress[n]||1;renderChapterSelect();});
@@ -250,7 +250,7 @@ const ETYPES={
 function spawnRoom(room){
   G.enemies=[];G.projs=[];G.eprojs=[];G.gateOpen=false;
   const ch=CHAPTERS[G.chapter-1];
-  const scale=(1+(room-1)*0.16)*ch.hpMul; // 血量隨房間+章節成長
+  const scale=(1+(room-1)*0.07)*ch.hpMul; // 血量隨房間+章節成長
   const add=(type,x,y)=>{const b=ETYPES[type];
     G.enemies.push({type,x,y,r:b.r,hp:b.hp*scale,maxHp:b.hp*scale,speed:b.speed*ch.spdMul*rand(.9,1.1),
       dmg:b.dmg,xp:b.xp,seed:Math.round(b.seed*ch.seedMul),t:rand(0,9),state:'chase',stateT:0,vx:0,vy:0,
@@ -259,7 +259,7 @@ function spawnRoom(room){
     add('boss',W/2,205);
     banner('👹 '+ch.boss+' 來了！');$('bossName').textContent='👹 '+ch.boss;
   }else{
-    const n=3+room; // 第1房4隻 → 第9房12隻
+    const n=Math.min(3+room,14); // 敵數封頂14隻，後段靠血量/速度成長
     for(let i=0;i<n;i++){
       let type='ghost';
       const roll=Math.random();
@@ -583,7 +583,7 @@ function update(dt){
   // 房間清空 → 開門
   if(!G.enemies.length&&!G.gateOpen&&G.room<G.maxRoom){
     G.gateOpen=true;banner('✅ 這塊田守住了！往上走');
-    const unlock=Math.min(10,G.room+1);
+    const unlock=Math.min(G.maxRoom,G.room+1);
     if((SAVE.progress[G.chapter]||1)<unlock){SAVE.progress[G.chapter]=unlock;saveGame();}}
   if(G.gateOpen&&p.y<162&&Math.abs(p.x-W/2)<58){
     G.room++;p.x=W/2;p.y=H-145;spawnRoom(G.room);}
@@ -667,7 +667,7 @@ function fillEnd(){
 function endGame(win){
   G.state='end';joy=null;$('levelPanel').classList.remove('show');
   if(win){if(!SAVE.cleared.includes(G.chapter))SAVE.cleared.push(G.chapter);
-    SAVE.progress[G.chapter]=10;
+    SAVE.progress[G.chapter]=G.maxRoom;
     if(G.chapter<3)SAVE.unlockedChapter=Math.max(SAVE.unlockedChapter,G.chapter+1);}
   if(!G.seedsSaved){G.seedsSaved=true;SAVE.totalSeeds+=G.seeds;}
   saveGame();renderChapterSelect();
@@ -676,7 +676,7 @@ function endGame(win){
   fillEnd();$('endPanel').classList.add('show');updateHud();
 }
 function startGame(){
-  G.chapter=selChapter;G.room=selRoom;G.kills=0;G.seeds=0;G.time=0;G.revived=false;G.doubled=false;G.seedsSaved=false;
+  G.chapter=selChapter;G.maxRoom=CHAPTERS[selChapter-1].rooms;G.room=Math.min(selRoom,G.maxRoom);G.kills=0;G.seeds=0;G.time=0;G.revived=false;G.doubled=false;G.seedsSaved=false;
   SAVE.runs++;saveGame();
   G.player=newPlayer();G.parts=[];G.texts=[];G.gems=[];G.decoys=[];
   G.stats={shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0};
