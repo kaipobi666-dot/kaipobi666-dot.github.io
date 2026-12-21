@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>題庫大補帖</title><meta name="theme-color" content="#281A14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="題庫大補帖">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#281A14;color:#FFF7EC;padding:calc(20px + env(safe-area-inset-top)) 18px 32px}
+h1{font-size:30px;margin:8px 0 4px}.sub{color:#D9B77E;margin:0 0 20px;line-height:1.5}
+.card{display:block;text-decoration:none;color:#281A14;background:#FFF7EC;border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.card b{font-size:21px}.card p{margin:8px 0 0;color:#6b5546;line-height:1.55}.tag{display:inline-block;background:#FF7453;color:#fff;border-radius:999px;padding:3px 10px;font-size:13px;margin-left:8px;vertical-align:2px}
+#install{width:100%;border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:700;background:#FF7453;color:#fff;margin-top:10px}
+.note{color:#cbb9a6;font-size:14px;line-height:1.7;margin-top:18px}
+</style></head><body>
+<h1>📚 題庫大補帖</h1><p class="sub">個人備考心得分享筆記・離線刷題<br>一人一碼綁信箱・最多 2 台裝置・購買後輸入解鎖碼即可使用</p>
+<a class="card" href="osh/"><b>職安乙級</b><span class="tag">954題</span><p>職業安全衛生管理乙級・模擬考・錯題本・重點卡・術科計算</p></a>
+<a class="card" href="ipas/"><b>iPAS AI應用規劃師初級</b><span class="tag">500題</span><p>人工智慧基礎概論＋生成式AI應用與規劃・歷屆試題</p></a>
+<a class="card" href="reb/"><b>不動產經紀人</b><span class="tag">600題＋申論48</span><p>民法・估價・土地法稅法・經紀法規</p></a>
+<button id="install" hidden>安裝到主畫面</button>
+<p class="note" id="hint">iPhone：Safari 分享 → 加入主畫面。Android：瀏覽器選單 → 安裝應用程式。安裝後可離線刷題；進度存在本機。</p>
+<p class="note">非官方授權、非官方教材、不保證通過；法規與考試範圍以官方最新公告為準。</p>
+<script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+let deferred;const btn=document.getElementById('install');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;btn.hidden=false});
+btn.onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;btn.hidden=true};
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.getElementById('hint').textContent='已以 App 模式開啟，可離線刷題。';
+</script></body></html>
