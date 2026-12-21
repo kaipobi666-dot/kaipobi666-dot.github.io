@@ -176,13 +176,34 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 
 <section class="panel">
 <h2><span class="step-no">5</span>旁白稿與貼文文案</h2>
-<p class="hint">這裡提供<b>旁白稿與試聽</b>；工具匯出的影片含配樂與大字幕，<b>不含旁白聲音</b>（旁白僅供試聽）；需要含旁白的成品，可加購代做交片。貼文文案複製後可直接貼 IG。</p>
+<p class="hint">這裡提供<b>旁白稿與試聽</b>；生成台灣腔旁白或上傳自己的旁白音檔後，<b>匯出影片會把旁白混進去</b>（配樂自動降低）；沒生成旁白時匯出只有配樂。貼文文案複製後可直接貼 IG。</p>
 <div class="script" id="scriptBox"></div>
 <div class="btn-row">
 <button class="btn btn-ghost" id="speakBtn" type="button">▶ 試聽旁白</button>
 <button class="btn btn-ghost" id="copyBtn" type="button">複製貼文文案</button>
 </div>
 <p class="status" id="copyStatus"></p>
+<div id="breezyBox" style="margin-top:14px;border-top:1px solid rgba(128,128,128,.35);padding-top:12px">
+<label>台灣腔 AI 旁白（BreezyVoice，可選）</label>
+<div class="chips" id="breezyToggle">
+<button class="chip" type="button" data-breezy="off" aria-pressed="true">關閉（預設）</button>
+<button class="chip" type="button" data-breezy="on" aria-pressed="false">開啟台灣腔旁白</button>
+</div>
+<div id="breezyPanel" hidden>
+<p class="hint">第一次生成要下載約 500 MB 模型，建議連 Wi-Fi；iPhone Safari 可能不支援 WebGPU，失敗不影響其他功能。生成後匯出影片會混入旁白。</p>
+<div class="chips" id="breezyVoice">
+<button class="chip" type="button" data-voice="female_zh" aria-pressed="true">女聲</button>
+<button class="chip" type="button" data-voice="male_zh" aria-pressed="false">男聲</button>
+</div>
+<button class="btn btn-ghost" id="breezyBtn" type="button">生成台灣腔旁白</button>
+<p class="status" id="breezyStatus"></p>
+<audio id="breezyAudio" controls style="width:100%;margin-top:8px" hidden></audio>
+<p class="hint">旁白是 AI 合成聲音，發布到 IG／Threads／Facebook 請開啟平台 AI 標籤。模型 BreezyVoice（MediaTek Research，Apache-2.0），瀏覽器版 gnehs/BreezyVoice-ONNX。</p>
+</div>
+<label for="narrationFile" style="margin-top:12px">或上傳自己的旁白音檔（MP3／WAV／M4A，匯出時混入）</label>
+<input type="file" id="narrationFile" accept="audio/*">
+<p class="status" id="narrationStatus">尚未加入旁白音檔，匯出只有配樂。</p>
+</div>
 </section>
 
 
@@ -221,14 +242,21 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 
 <section class="panel">
 <h2>價格與解鎖工具</h2>
-<p class="hint">賣的是工具使用權，不是逐支代做：先免費試做，喜歡再解鎖，一個月內自己做多少支都可以。</p>
+<p class="hint">賣的是工具使用權，不是逐支代做：先免費試做，喜歡再儲值，儲 NT$299 得 4 支額度，一支無浮水印匯出扣 1 支（99 元）。</p>
 <div class="sell">
-<div><b>免費試做</b><span>預覽、匯出影片與海報都帶「試做版」浮水印；匯出含配樂與字幕，不含旁白聲音。</span></div>
-<div><b>儲值金 NT$299 得 4 支</b><span>一支無浮水印影片扣 99 元（1 支額度），儲 299 得 4 支額度。免費試做帶浮水印，額度用完回到試做版，可再儲值。付款未接通，先填表單人工發碼。</span></div>
+<div><b>免費試做</b><span>預覽、匯出影片與海報都帶「試做版」浮水印；匯出含配樂與字幕；生成旁白後一併混入。</span></div>
+<div><b>儲值金 NT$299 得 4 支</b><span>一支無浮水印影片扣 99 元（1 支額度），儲 299 得 4 支額度。免費試做帶浮水印，額度用完回到試做版，可再儲值。一人一碼綁信箱、限 2 台裝置，兌換後 30 天內使用；付款未接通，先填表單人工發碼。</span></div>
 <div><b>代做加購 NT$299／支</b><span>沒時間自己做，可加購代做交片：含台灣腔旁白與配樂、無浮水印，確認需求後才收款。</span></div>
 </div>
 <p class="hint"><b>誠實說明：線上付款尚未接通。</b>目前先填表單申請解鎖，確認後提供付款方式，付款確認後寄解鎖碼到你的信箱；不會在表單要求信用卡號或密碼。</p>
 <a class="btn btn-primary order-link" href="https://docs.google.com/forms/d/e/1FAIpQLSdzo86IBA8S0aFENAF5jMwYiPs55x9WI8tf2a35LqvW-ChAqQ/viewform" target="_blank" rel="noopener noreferrer">填表單申請解鎖／代做</a>
+<label for="loginEmail" style="margin-top:16px">先用信箱登入（一人一碼綁信箱、限 2 台）</label>
+<div class="btn-row">
+<input type="email" id="loginEmail" placeholder="你的信箱" autocomplete="email" style="flex:1">
+<button class="btn btn-ghost" id="loginBtn" type="button">寄登入連結</button>
+<button class="btn btn-ghost" id="logoutBtn" type="button" hidden>登出</button>
+</div>
+<p class="status" id="loginStatus">未登入：免費試做可直接用；兌換額度前請先登入。</p>
 <label for="unlockCode" style="margin-top:16px">已有解鎖碼？在這裡輸入</label>
 <div class="btn-row">
 <input type="text" id="unlockCode" placeholder="例如 XIAOBO-XXXX-XXXX-XXXX" autocomplete="off" style="flex:1">
@@ -249,48 +277,190 @@ footer{color:var(--muted);font-size:13px;line-height:1.8;text-align:center;margi
 </div>
 <a class="download" id="downloadLink" download="shop-ad.mp4">⬇ 下載影片</a>
 </div>
-<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。未解鎖匯出帶浮水印，有額度時匯出無浮水印並扣 1 支（99 元）；工具匯出含配樂與字幕、不含旁白聲音，含旁白成品請加購代做。iPhone 匯出 MP4；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。</p>
+<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。未解鎖匯出帶浮水印，有額度時匯出無浮水印並扣 1 支（99 元）；生成旁白後匯出會混入旁白並降低配樂。iPhone 匯出 MP4；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。</p>
 </div>
 </div>
 <footer><b>隱私說明：</b>照片只在你的瀏覽器本機處理，不會上傳到任何伺服器。</footer>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 "use strict";
 var $ = function(id){ return document.getElementById(id);};
-/* 工具解鎖：付款未接通，先表單申請、人工確認後寄解鎖碼；頁面只存雜湊不存明碼。
-   解鎖狀態存本裝置 localStorage 30 天；共用解鎖碼轉傳與改裝置時間無法完全防止，正式付款/帳號上線後改一人一碼。 */
-var UNLOCK_HASH = "d0204514ce2d0ccb29a7da1844602cc96a8751639047bbfd5365432a6a912a68";
-function credits(){ try{ return parseInt(localStorage.getItem("xiaoboCredits")||"0",10)||0; }catch(e){ return 0; } }
-function setCredits(n){ try{ localStorage.setItem("xiaoboCredits",String(Math.max(0,n))); }catch(e){} }
-function isUnlocked(){ return credits() > 0; }
+/* 一人一碼額度（kaibo-license 獨立後台，與遊戲/題庫頁分開）：
+   Email 連結登入 -> 兌換碼交易綁 uid/email/裝置（限2台）-> 額度存 Firestore
+   licenses.creditsTotal/creditsUsed，匯出前交易扣 1（規則只允許本人 +1，
+   不能自己加額）。共用碼已退役；未登入/後台連不上 = 免費試做浮水印。
+   ?mock=1 僅供本機試玩模擬後台，不顯示於正式介面。 */
+var MOCK = /[?&]mock=1/.test(location.search);
+var licState = { user:null, remaining:0, expiresAt:null, ready:false };
+function credits(){ return licState.remaining; }
+function isUnlocked(){ return licState.remaining > 0 || !!window.__exportUnlocked; }
 function unlockMsg(){
   var el = $("unlockStatus"); if(!el) return;
   el.textContent = isUnlocked()
-    ? "剩餘額度 " + credits() + " 支（一支無浮水印扣 99 元）。"
-    : "目前是免費試做版（帶浮水印）。填表單申請後，輸入寄到信箱的解鎖碼即可兌換 4 支額度。";
+    ? "剩餘額度 " + credits() + " 支（一支無浮水印扣 99 元）" +
+      (licState.expiresAt ? "，到期日 " + licState.expiresAt.toLocaleDateString("zh-TW") + "。" : "。")
+    : "目前是免費試做版（帶浮水印）。先用信箱登入，再輸入一人一碼兌換 4 支額度。";
 }
 function sha256Hex(text){
   return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function(buf){
     return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ("0"+b.toString(16)).slice(-2); }).join("");
   });
 }
+function deviceId(){
+  var id = localStorage.getItem("xiaoboDeviceId");
+  if(!id){ id = (crypto.randomUUID ? crypto.randomUUID() : "d"+Date.now()+Math.random()); localStorage.setItem("xiaoboDeviceId", id); }
+  return id;
+}
+/* mock 後台（試玩用）：模擬一人一碼、轉傳拒絕、2台上限、扣額 */
+var mockDb = { codes:{}, user:null };
+window.__mockSeed = function(code){ return sha256Hex(code.toUpperCase().replace(/[^A-Z0-9]/g,"")).then(function(h){
+  mockDb.codes[h] = { product:"xiaobo", status:"unused", uid:null, creditsTotal:4, creditsUsed:0, devices:{}, expiresAt:null }; }); };
+window.__mockLogin = function(email){ mockDb.user = { uid:"uid-"+email, email:email }; licState.user = mockDb.user; return refreshCredits(); };
+var fb = null;
+function initFirebase(){
+  if(MOCK || typeof firebase === "undefined") return null;
+  if(fb) return fb;
+  firebase.initializeApp({
+    apiKey:"AIzaSyCYxmOS4zaGVy8uBFR8JvQZR--twzbXzUw",
+    authDomain:"kaibo-license.firebaseapp.com", projectId:"kaibo-license",
+    storageBucket:"kaibo-license.firebasestorage.app",
+    messagingSenderId:"416745967426", appId:"1:416745967426:web:e5b9ba675ffecd57ef42db"
+  });
+  fb = { auth: firebase.auth(), db: firebase.firestore() };
+  return fb;
+}
+function myLicenses(){
+  if(MOCK){
+    var now = Date.now();
+    return Promise.resolve(Object.keys(mockDb.codes).map(function(h){ return {hash:h, data:mockDb.codes[h]}; })
+      .filter(function(x){ return x.data.uid === (mockDb.user||{}).uid && x.data.status==="active" &&
+        (!x.data.expiresAt || x.data.expiresAt > now); }));
+  }
+  var f = initFirebase(); if(!f || !licState.user) return Promise.resolve([]);
+  return f.db.collection("licenses").where("uid","==",licState.user.uid).where("product","==","xiaobo").get()
+    .then(function(q){ var now=Date.now(); return q.docs.map(function(d){ return {hash:d.id, ref:d.ref, data:d.data()}; })
+      .filter(function(x){ return x.data.status==="active" && (!x.data.expiresAt || x.data.expiresAt.toMillis()>now); }); });
+}
+function refreshCredits(){
+  return myLicenses().then(function(list){
+    licState.remaining = list.reduce(function(a,x){ return a + Math.max(0,(x.data.creditsTotal||0)-(x.data.creditsUsed||0)); },0);
+    var exps = list.map(function(x){ return x.data.expiresAt ? (x.data.expiresAt.toDate?x.data.expiresAt.toDate():new Date(x.data.expiresAt)) : null; }).filter(Boolean);
+    licState.expiresAt = exps.length ? new Date(Math.max.apply(null, exps.map(function(d){return d.getTime();}))) : null;
+    licState.ready = true; unlockMsg(); if(typeof refreshAll==="function") refreshAll();
+    return licState.remaining;
+  }).catch(function(){ licState.remaining=0; unlockMsg(); return 0; });
+}
+function redeemCode(code){
+  if(!licState.user) return Promise.reject(new Error("請先用信箱登入，再兌換解鎖碼。"));
+  return sha256Hex(code).then(function(hash){
+    if(MOCK){
+      var lic = mockDb.codes[hash];
+      if(!lic) throw new Error("解鎖碼不正確。");
+      if(lic.status==="revoked") throw new Error("此解鎖碼已停用，請聯絡賣家。");
+      if(lic.uid && lic.uid !== mockDb.user.uid) throw new Error("此解鎖碼已被其他帳號綁定，無法轉用。");
+      if(lic.status==="unused"){ lic.status="active"; lic.uid=mockDb.user.uid; lic.email=mockDb.user.email;
+        lic.expiresAt=Date.now()+30*864e5; lic.devices[deviceId()]={firstSeen:Date.now()}; }
+      return refreshCredits();
+    }
+    var f = initFirebase(); if(!f) throw new Error("後台連不上，請檢查網路後再試。");
+    var ref = f.db.collection("licenses").doc(hash);
+    return f.db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        if(!snap.exists) throw new Error("解鎖碼不正確。");
+        var lic = snap.data();
+        if(lic.product !== "xiaobo") throw new Error("這組碼不是小波快剪的。");
+        if(lic.status === "revoked") throw new Error("此解鎖碼已停用，請聯絡賣家。");
+        if(lic.uid && lic.uid !== licState.user.uid) throw new Error("此解鎖碼已被其他帳號綁定，無法轉用。");
+        if(lic.status === "unused"){
+          tx.update(ref, { status:"active", uid:licState.user.uid, email:licState.user.email,
+            redeemedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            expiresAt: firebase.firestore.Timestamp.fromMillis(Date.now()+30*864e5),
+            devices: (function(){ var d={}; d[deviceId()]={firstSeen:firebase.firestore.Timestamp.now(),label:navigator.userAgent.slice(0,60)}; return d; })() });
+        }
+        tx.set(f.db.collection("entitlements").doc(licState.user.uid+"_xiaobo"),
+          { uid:licState.user.uid, email:licState.user.email, product:"xiaobo", licenseHash:hash,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      });
+    }).then(refreshCredits);
+  });
+}
+/* 匯出前扣額：交易內 creditsUsed+1，規則擋自己加額/超扣 */
+function deductCredit(){
+  if(!isUnlocked()) return Promise.resolve(false);
+  if(MOCK){
+    return myLicenses().then(function(list){
+      var x = list.find(function(y){ return (y.data.creditsTotal-y.data.creditsUsed)>0; });
+      if(!x) return false; x.data.creditsUsed++; return refreshCredits().then(function(){ return true; });
+    });
+  }
+  var f = initFirebase(); if(!f) return Promise.resolve(false);
+  return myLicenses().then(function(list){
+    var cand = list.filter(function(y){ return ((y.data.creditsTotal||0)-(y.data.creditsUsed||0))>0; })
+                   .sort(function(a,b){ return (a.data.expiresAt?a.data.expiresAt.toMillis():9e15)-(b.data.expiresAt?b.data.expiresAt.toMillis():9e15); })[0];
+    if(!cand) return false;
+    return f.db.runTransaction(function(tx){
+      return tx.get(cand.ref).then(function(snap){
+        var d = snap.data();
+        if(d.uid!==licState.user.uid || d.status!=="active" || (d.creditsUsed||0)>=(d.creditsTotal||0))
+          throw new Error("額度不足");
+        var upd = { creditsUsed:(d.creditsUsed||0)+1 };
+        if(!d.devices || !d.devices[deviceId()]){
+          if(d.devices && Object.keys(d.devices).length >= (d.maxDevices||2)) throw new Error("裝置已達 2 台上限，請先移除舊裝置。");
+          upd["devices."+deviceId()] = { firstSeen:firebase.firestore.Timestamp.now(), label:navigator.userAgent.slice(0,60) };
+        }
+        tx.update(cand.ref, upd);
+      });
+    }).then(function(){ return refreshCredits().then(function(){ return true; }); })
+      .catch(function(e){ if(e && /裝置/.test(e.message)) throw e; return refreshCredits().then(function(){ return false; }); });
+  });
+}
 document.addEventListener("DOMContentLoaded", function(){
   unlockMsg();
-  var btn = $("unlockBtn"); if(!btn) return;
-  btn.addEventListener("click", function(){
+  var f = initFirebase();
+  if(f){
+    if(f.auth.isSignInWithEmailLink(location.href)){
+      var em = localStorage.getItem("xiaoboEmailForSignIn") || prompt("請輸入你的信箱確認登入");
+      if(em) f.auth.signInWithEmailLink(em, location.href).then(function(){
+        history.replaceState(null,"",location.pathname);
+      }).catch(function(e){ $("loginStatus").textContent="登入連結失效，請重新寄一次。"; });
+    }
+    f.auth.onAuthStateChanged(function(user){
+      licState.user = user;
+      $("logoutBtn").hidden = !user;
+      $("loginStatus").textContent = user ? ("已登入：" + user.email + "（額度綁此信箱）")
+                                           : "未登入：免費試做可直接用；兌換額度前請先登入。";
+      refreshCredits();
+    });
+  }
+  $("loginBtn").addEventListener("click", function(){
+    var email = ($("loginEmail").value||"").trim();
+    if(!email){ $("loginStatus").textContent="請先填信箱。"; return; }
+    if(MOCK){ window.__mockLogin(email).then(function(){ $("loginStatus").textContent="已登入（試玩模擬）："+email; $("logoutBtn").hidden=false; }); return; }
+    var ff = initFirebase(); if(!ff){ $("loginStatus").textContent="後台連不上，請檢查網路。"; return; }
+    ff.auth.sendSignInLinkToEmail(email, { url: location.href.split("?")[0], handleCodeInApp:true })
+      .then(function(){ localStorage.setItem("xiaoboEmailForSignIn", email);
+        $("loginStatus").textContent="登入連結已寄到 "+email+"，點信裡連結回來即可（免密碼）。"; })
+      .catch(function(){ $("loginStatus").textContent="寄送失敗，請確認信箱格式或稍後再試。"; });
+  });
+  $("logoutBtn").addEventListener("click", function(){
+    if(MOCK){ mockDb.user=null; licState.user=null; licState.remaining=0; unlockMsg(); $("logoutBtn").hidden=true; $("loginStatus").textContent="已登出。"; return; }
+    var ff=initFirebase(); if(ff) ff.auth.signOut();
+  });
+  $("unlockBtn").addEventListener("click", function(){
     var code = ($("unlockCode").value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-    if(!code){ $("unlockStatus").textContent = "請先輸入解鎖碼。"; return; }
-    sha256Hex(code).then(function(h){
-      if(h === UNLOCK_HASH){
-        if(localStorage.getItem("xiaoboCodeUsed")){ $("unlockStatus").textContent="此碼已在本裝置兌換過。"; return; } localStorage.setItem("xiaoboCodeUsed","1"); setCredits(credits()+4);
-        unlockMsg(); refreshAll();
-      } else {
-        $("unlockStatus").textContent = "解鎖碼不正確，請確認信箱收到的解鎖碼。";
-      }
-    }).catch(function(){ $("unlockStatus").textContent = "這個瀏覽器無法驗證解鎖碼，請換 Chrome／Safari 再試。"; });
+    if(!code){ $("unlockStatus").textContent="請先輸入解鎖碼。"; return; }
+    $("unlockBtn").disabled = true;
+    redeemCode(code).then(function(){
+      $("unlockStatus").textContent = "兌換成功！剩餘額度 " + credits() + " 支，30 天內使用。";
+    }).catch(function(e){ $("unlockStatus").textContent = e.message || "兌換失敗，請稍後再試。"; })
+      .then(function(){ $("unlockBtn").disabled=false; });
   });
 });
+
 
 
 var PRESETS = [
@@ -548,6 +718,22 @@ function startMusic(dest){
   return runMusic(new AC(), dest || null);
 }
 
+/* ---------- 旁白音檔（生成或上傳，匯出時混入） ---------- */
+var narrationBlob = null, narrationName = "";
+function setNarration(blob, name){
+  narrationBlob = blob; narrationName = name || "旁白";
+  var el = $("narrationStatus");
+  if(el) el.textContent = blob ? ("已加入旁白：" + narrationName + "，匯出影片會混入旁白、配樂自動降低。")
+                               : "尚未加入旁白音檔，匯出只有配樂。";
+}
+document.addEventListener("DOMContentLoaded", function(){
+  var fi = $("narrationFile"); if(!fi) return;
+  fi.addEventListener("change", function(){
+    var f = fi.files && fi.files[0]; if(!f) return;
+    setNarration(f, f.name);
+  });
+});
+
 /* ---------- 播放 / 匯出 ---------- */
 function setStatus(html){ $("status").innerHTML = html;}
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(ch){
@@ -589,6 +775,18 @@ $("progBar").style.width = "0";
 function exportVideo(){
 if(state.exporting) return;
 if(state.playing) stopPreview();
+var wantUnlocked = isUnlocked();
+if(wantUnlocked){
+  setStatus("確認額度中…");
+  deductCredit().then(function(ok){
+    if(!ok){ setStatus("額度確認失敗或已用完，這次改匯出試做版（帶浮水印）。"); }
+    startExport(ok);
+  }).catch(function(e){ setStatus((e.message||"額度確認失敗")+" 這次改匯出試做版（帶浮水印）。"); startExport(false); });
+  return;
+}
+startExport(false);
+}
+function startExport(unlockedExport){ window.__exportUnlocked = !!unlockedExport;
 if(!canvas.captureStream || typeof MediaRecorder === "undefined"){
 setStatus("這個瀏覽器不支援錄影匯出，請改用 Safari 或 Chrome 最新版。");
 return;
@@ -602,7 +800,21 @@ if(MediaRecorder.isTypeSupported(candidates[i])){ mime = candidates[i]; break;}
 }
 // 30fps 連續擷取畫布；captureStream(0) 不呼叫 requestFrame 會錄到靜止畫面
 var stream = canvas.captureStream(30);
-var music = startMusicForExport(stream);
+var music = startMusicForExport(stream, !!narrationBlob);
+var narrationSrc = null, narrationNote = "";
+if(narrationBlob && music && music.ac){
+  var ac0 = music.ac;
+  narrationBlob.arrayBuffer().then(function(buf){ return ac0.decodeAudioData(buf); }).then(function(audioBuf){
+    var src = ac0.createBufferSource(); src.buffer = audioBuf;
+    var avail = Math.max(1, state.duration - 0.6);
+    if(audioBuf.duration > avail) src.playbackRate.value = Math.min(1.3, audioBuf.duration / avail);
+    if(audioBuf.duration / src.playbackRate.value > avail) narrationNote = "（旁白比影片長，尾段被截掉，建議選更長秒數）";
+    var g = ac0.createGain(); g.gain.value = 1.0;
+    src.connect(g); g.connect(ac0.destination); if(music.dest) g.connect(music.dest);
+    src.start(ac0.currentTime + 0.3);
+    narrationSrc = src;
+  }).catch(function(){ narrationNote = "（旁白音檔解碼失敗，這次匯出只有配樂）"; });
+}
 
 var rec;
 try{ rec = new MediaRecorder(stream, mime? {mimeType:mime, videoBitsPerSecond:8000000}: undefined);}
@@ -610,7 +822,7 @@ catch(e){ rec = new MediaRecorder(stream);}
 var chunks = [];
 rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data);};
 rec.onstop = function(){
-state.exporting = false;
+state.exporting = false; window.__exportUnlocked = false;
 $("exportBtn").disabled = false;
 $("exportBtn").textContent = "匯出影片";
 if(music) music.stop();
@@ -621,11 +833,12 @@ var url = URL.createObjectURL(blob);
 var d = inputs();
 var link = $("downloadLink");
 link.href = url;
-link.download = d.shop + "-廣告影片-試做版." + ext;
-link.textContent = (isUnlocked() ? "⬇ 下載影片（無浮水印・" : "⬇ 下載試做影片（") + ext.toUpperCase() + "・" +
+link.download = d.shop + "-廣告影片" + (unlockedExport ? "" : "-試做版") + "." + ext;
+link.textContent = (unlockedExport ? "⬇ 下載影片（無浮水印・" : "⬇ 下載試做影片（") + ext.toUpperCase() + "・" +
       (blob.size >= 1048576 ? (blob.size/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(blob.size/1024)) + " KB") + "）";
 link.classList.add("show");
-if(isUnlocked()){ setCredits(credits()-1); unlockMsg(); } setStatus(isUnlocked()||credits()>=0 && localStorage.getItem("xiaoboCodeUsed") ? "<b>匯出完成！</b>已扣 1 支額度（99 元），剩餘 "+credits()+" 支，點下方綠色按鈕下載。" : "<b>試做版匯出完成！</b>影片帶浮水印，點下方綠色按鈕下載；滿意後可解鎖工具。" +
+var wasUnlocked = unlockedExport; unlockMsg();
+setStatus(wasUnlocked ? "<b>匯出完成！</b>已扣 1 支額度（99 元），剩餘 "+credits()+" 支"+(narrationBlob?"，含旁白":"")+"，點下方綠色按鈕下載。"+narrationNote : "<b>試做版匯出完成！</b>影片帶浮水印，點下方綠色按鈕下載；滿意後可儲值解鎖。" +
 (ext === "webm"? "（WebM 若無法上傳 IG，請用 iPhone Safari 再匯出一次取得 MP4）": ""));
 $("progBar").style.width = "100%";
 };
@@ -651,20 +864,21 @@ requestAnimationFrame(tick);
 }
 
 /* 匯出專用配樂：音樂同時送喇叭與錄影音軌 */
-function startMusicForExport(stream){
-if(state.music.id === "none") return null;
+function startMusicForExport(stream, duck){
 var AC = window.AudioContext || window.webkitAudioContext;
 if(!AC) return null;
 var ac = new AC();
 var dest = ac.createMediaStreamDestination();
-dest.stream.getAudioTracks().forEach(function(tr){ stream.addTrack(tr);});
-// 借用 startMusic 的合成邏輯需要同 context，改在此重用全域旗標
-return runMusic(ac, dest);
+dest.stream.getAudioTracks().forEach(function(tr){ stream.addTrack(tr); });
+if(state.music.id === "none") return { ac:ac, dest:dest, stop:function(){ try{ac.close();}catch(e){} } };
+var m = runMusic(ac, dest, duck ? 0.16 : 0.5);
+m.dest = dest;
+return m;
 }
-function runMusic(ac, dest){
+function runMusic(ac, dest, masterGain){
 // iOS 上 AudioContext 常以 suspended 建立，不 resume 就完全沒聲音
 if(ac.state === "suspended" && ac.resume) ac.resume();
-var master = ac.createGain(); master.gain.value = 0.5;
+var master = ac.createGain(); master.gain.value = (typeof masterGain==="number"?masterGain:0.5);
 master.connect(ac.destination);
 if(dest) master.connect(dest);
 var m = state.music, beat = 60/m.bpm, step = 0;
@@ -1068,5 +1282,72 @@ refreshChips();
 refreshAll();
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ drawFrame(0.6);});
 </script>
-<button id="pwa-install" style="display:none;position:fixed;right:16px;bottom:16px;z-index:99;background:#ff5a3c;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:700">安裝小波快剪到主畫面</button><script>let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;document.getElementById('pwa-install').style.display='block'});document.getElementById('pwa-install').onclick=async()=>{if(dp){dp.prompt();await dp.userChoice;dp=null}};if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body>
+<button id="pwa-install" style="display:none;position:fixed;right:16px;bottom:16px;z-index:99;background:#ff5a3c;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:700">安裝小波快剪到主畫面</button><script>let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;document.getElementById('pwa-install').style.display='block'});document.getElementById('pwa-install').onclick=async()=>{if(dp){dp.prompt();await dp.userChoice;dp=null}};if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script><script>
+/* BreezyVoice 瀏覽器版台灣腔旁白（Apache-2.0）：開關預設關，開啟確認後才懶載入約500MB模型 */
+(function(){
+var enabled=false, voice="female_zh", tts=null, loading=null;
+window.__breezyAudioUrl=null;
+function $(id){return document.getElementById(id);}
+function setChips(id,attr,val){var bs=$(id).querySelectorAll("button");for(var i=0;i<bs.length;i++)bs[i].setAttribute("aria-pressed",bs[i].getAttribute(attr)===val?"true":"false");}
+$("breezyToggle").addEventListener("click",function(e){
+ var b=e.target.closest("button"); if(!b)return;
+ if(b.getAttribute("data-breezy")==="on"){
+   if(!enabled && !confirm("開啟台灣腔旁白，第一次生成要下載約 500 MB 模型，可能等好幾分鐘，建議連 Wi-Fi。確定開啟？"))return;
+   enabled=true; $("breezyPanel").hidden=false;
+ }else{ enabled=false; $("breezyPanel").hidden=true; }
+ setChips("breezyToggle","data-breezy",enabled?"on":"off");
+});
+$("breezyVoice").addEventListener("click",function(e){
+ var b=e.target.closest("button"); if(!b)return;
+ voice=b.getAttribute("data-voice"); setChips("breezyVoice","data-voice",voice);
+});
+$("breezyBtn").addEventListener("click",async function(){
+ var st=$("breezyStatus"), btn=$("breezyBtn");
+ if(!enabled){st.textContent="請先開啟台灣腔旁白開關。";return;}
+ btn.disabled=true;
+ try{
+   if(!("gpu" in navigator)) throw new Error("這個瀏覽器不支援 WebGPU（iPhone Safari 常見），無法在本機跑模型。其他功能不受影響，正式交片仍會加錄台灣腔旁白。");
+   if(!tts){
+     st.textContent="下載模型中（約 500 MB，請連 Wi-Fi、不要關頁面）…";
+     if(!loading) loading=import("https://huggingface.co/gnehs/BreezyVoice-ONNX/resolve/main/example/breezyvoice.js");
+     var mod=await loading;
+     window.__breezyMod=mod;
+     tts=await mod.BreezyVoice.load({onProgress:function(f){st.textContent="下載模型中："+f+"（約 500 MB，請耐心等）…";}});
+   }
+   var lines=(typeof scriptLines==="function")?scriptLines():[];
+   var text=lines.join("").replace(/\s+/g,"");
+   if(!text) throw new Error("旁白稿是空的，先填店名和商品。");
+   var sentences=text.split(/(?<=[。！？])/).filter(function(x){return x.trim();});
+   st.textContent="生成旁白中（"+(voice==="male_zh"?"男聲":"女聲")+"，共 "+sentences.length+" 句）…";
+   var chunks=[], total=0;
+   for(var i=0;i<sentences.length;i++){
+     var samples=await tts.synthesize(sentences[i],voice,{flowSteps:5});
+     chunks.push(samples); total+=samples.length;
+     st.textContent="生成旁白中… "+(i+1)+"／"+sentences.length+" 句";
+   }
+   var all=new Float32Array(total), off=0;
+   chunks.forEach(function(c){all.set(c,off);off+=c.length;});
+   var url=URL.createObjectURL(window.__breezyMod.toWav(all));
+   if(window.__breezyAudioUrl) URL.revokeObjectURL(window.__breezyAudioUrl);
+   window.__breezyAudioUrl=url; if(typeof setNarration==="function") setNarration(window.__breezyMod.toWav(all), "台灣腔AI旁白（"+(voice==="male_zh"?"男聲":"女聲")+"）");
+   var au=$("breezyAudio"); au.src=url; au.hidden=false;
+   st.textContent="旁白生成完成（約 "+(total/22050).toFixed(1)+" 秒），按播放器試聽；播放預覽時會同步播。";
+   au.play().catch(function(){});
+ }catch(err){
+   st.textContent="台灣腔旁白載入／生成失敗："+(err&&err.message?err.message:err)+"。不影響其他功能，可改用上方一般試聽，或訂購正式版交片加錄。";
+   tts=null; loading=null;
+ }finally{ btn.disabled=false; }
+});
+/* 預覽同步播旁白 */
+var playBtn=$("playBtn");
+if(playBtn) playBtn.addEventListener("click",function(){
+ var au=$("breezyAudio");
+ if(window.__breezyAudioUrl && au && !au.hidden){
+   if(playBtn.textContent.indexOf("停止")>=0){ au.currentTime=0; au.play().catch(function(){}); }
+   else au.pause();
+ }
+});
+})();
+</script>
+</body>
 </html>
