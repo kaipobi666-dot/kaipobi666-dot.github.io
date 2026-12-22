@@ -64,11 +64,7 @@
   .chBtn{flex:1;min-height:46px;background:#1c0d10;color:#e8dcc8;border:1px solid #8a1a20;border-radius:8px;padding:6px 2px;font-weight:900;cursor:pointer;font-size:13px;line-height:1.35}
   .chBtn.sel{background:linear-gradient(#8a1018,#5e0a10);color:#ffe9e0;border-color:#ff5040}
   .chBtn.lock{opacity:.38}
-  /* 25 房改 9 欄×3 列（Boss 在第3列），不再多出一整列把首頁撐爆 */
-  #roomRow{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:8px}
-  .rmBtn{flex:0 0 calc((100% - 32px)/9);height:28px;font-size:12.5px;border-radius:6px;background:#160809;color:#cbb9a3;border:1px solid #5e141a;font-weight:800;cursor:pointer}
-  .rmBtn.sel{background:#c8102e;color:#fff;border-color:#ff7a6a}
-  .rmBtn.lock{opacity:.3}
+  /* 只顯示大關卡：小關卡房間格已移除（2026-12-22 用戶指示） */
   #saveInfo{font-size:11.5px;line-height:1.45;color:#a88f7a;margin-top:7px}
   .feat{text-align:left;font-size:13px;line-height:1.6;background:#0d0406cc;border:1px solid #5e141a;border-radius:10px;padding:9px 14px;margin-top:10px;color:#cbb9a3}
 
@@ -82,9 +78,6 @@
   #homeIntro{margin-top:5px!important;font-size:13.5px!important;line-height:1.55}
   .chapterCard{width:100%;margin-top:10px;background:linear-gradient(160deg,#2a0d12,#120607);border:1px solid #c22e3e;border-radius:14px;padding:10px 12px 11px;box-shadow:0 8px 24px #000c,inset 0 1px 0 #ffffff22}
   .chapterCard .chTitle{font-size:12.5px;letter-spacing:4px;color:#ff8a7a;font-weight:900}
-  #chProgressWrap{height:9px;background:#1a0507;border:1px solid #8a1a20;border-radius:6px;overflow:hidden;margin-top:8px}
-  #chProgress{height:100%;background:linear-gradient(90deg,#c8102e,#ff7a3d);width:4%}
-  #chProgressText{font-size:11.5px;color:#cbb9a3;margin-top:4px;font-weight:800}
   #startBtn{width:100%;min-height:56px;margin-top:12px;font-size:21px;letter-spacing:1px;line-height:1.25;padding:14px 10px;border-radius:14px;background:linear-gradient(#d81e2e,#7a0d12);position:sticky;bottom:calc(var(--navH) + 8px);z-index:3}
   #prototypeNote{margin-top:10px}
   /* 底部導覽：實底不透明 + 固定高度，內容區以 --navH 預留，永不遮擋 */
@@ -100,19 +93,13 @@
   .dexItem .ico{font-size:24px;width:38px;text-align:center}
   .dexItem b{font-size:15px;display:block;color:#f3e3d3}
   .dexItem span{font-size:12px;color:#b39d85;line-height:1.4;display:block}
-  /* HUD：血條/經驗/房間進度/已選技能列 */
+  /* HUD：血條/經驗/已選技能列（只顯示大關卡，無小關卡進度） */
   #hpRow{display:flex;gap:8px;align-items:center;margin-top:6px}
   #lvBadge{background:linear-gradient(#8a1018,#5e0a10);border:1px solid #ff5040;border-radius:8px;padding:3px 8px;font-weight:900;font-size:13px;color:#ffe9e0;white-space:nowrap}
   #hpBarWrap{flex:1;margin-top:0;height:18px;border-radius:9px}
   #hpText{line-height:18px}
   #xpBarWrap{height:7px;border-radius:4px}
   #xpBar{background:linear-gradient(90deg,#5ee06b,#d8c9a3)}
-  #roomProgress{display:flex;gap:2px;margin-top:5px}
-  #roomProgress i{flex:1;height:5px;border-radius:3px;background:#3a1216}
-  #roomProgress i.done{background:#ff7a3d}
-  #roomProgress i.now{background:#ffe9b0;box-shadow:0 0 6px #ffe9b0}
-  #roomProgress i.boss{background:#5e0a10}
-  #roomProgress i.boss.done,#roomProgress i.boss.now{background:#ff3b30}
   #skillRow{display:flex;gap:4px;margin-top:5px;min-height:0;flex-wrap:wrap}
   .skillChip{position:relative;width:30px;height:30px;background:#120607d9;border:1px solid #8a1a20;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:17px}
   .skillChip em{position:absolute;right:-3px;bottom:-5px;background:#c8102e;color:#fff;font-size:10px;font-style:normal;font-weight:900;border-radius:8px;padding:0 4px}
@@ -130,7 +117,6 @@
     #homeIntro{display:none}
     .feat{font-size:12px;line-height:1.5;padding:7px 12px}
     #startBtn{min-height:50px;font-size:19px;padding:11px 8px}
-    .rmBtn{height:25px}
     .chBtn{min-height:42px}
   }
   html[lang="en"] #homePanel h1{font-size:26px}
@@ -178,7 +164,7 @@
 
   <div id="hud">
     <div id="hudRow">
-      <span class="pill" id="roomPill">🌾 第 1 / 10 房</span>
+      <span class="pill" id="roomPill">🗺️ 第1章 血月農場</span>
       <span class="pill" id="lvPill" style="display:none">⭐ Lv.1</span>
       <span class="pill" id="ammoPill">🪨 12 / 12</span>
       <span class="pill" id="seedPill">🌻 0</span>
@@ -186,7 +172,6 @@
     <div id="hpRow"><span id="lvBadge">⭐ Lv.1</span>
       <div id="hpBarWrap"><div id="hpBar"></div><div id="hpText">❤️ 100 / 100</div></div></div>
     <div id="xpBarWrap"><div id="xpBar"></div></div>
-    <div id="roomProgress"></div>
     <div id="skillRow"></div>
     <div id="bossWrap"><div id="bossName">👹 惡魔王</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
   </div>
@@ -198,7 +183,7 @@
   <div class="panel show" id="homePanel">
     <div id="topBar">
       <div class="res">🌻 <b id="resSeeds">0</b><span id="resSeedsLabel">葵花籽</span></div>
-      <div class="res">🗺️ <b id="resChapter">1-1</b><span id="resChapterLabel">闖關進度</span></div>
+      <div class="res">🗺️ <b id="resChapter">第1章</b><span id="resChapterLabel">目前大關卡</span></div>
       <div class="res">💎 <b id="resGems">0</b><span id="resGemsLabel">月光碎片</span></div>
     </div>
     <div id="heroBadge">🧑‍🌾</div>
@@ -208,14 +193,13 @@
     <div class="chapterCard">
       <div class="chTitle" id="chapterTitle">🗺️ 闖關章節</div>
       <div id="chapterSelect" style="width:100%;margin-top:10px"></div>
-      <div id="chProgressWrap"><div id="chProgress"></div></div>
-      <div id="chProgressText"></div>
+      <div id="chapterRule" style="font-size:11.5px;color:#ff8a7a;font-weight:800;margin-top:8px;letter-spacing:1px">一章打到底 · 死掉重打本章 · 過關等級技能重置</div>
     </div>
     <button class="btn" id="startBtn">▶ 開始守農場</button>
     <div class="feat" id="featBox" style="width:100%">
       🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>
       🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>102 技能</b><br>
-      🚪 清房<b>自動進下一房/章</b> · 第 25 房 Boss<br>
+      🚪 <b>一章打到底</b> · 章末 Boss · 死掉重打本章<br>
       🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位
     </div>
     <div class="tag" id="prototypeNote">程式手繪美術 · 廣告佔位 · 無內購</div>
@@ -277,7 +261,7 @@
     <h2 id="deadTitle">💀 稻草人倒下了…</h2>
     <p id="deadInfo"></p>
     <button class="btn ad" id="reviveBtn">🎬 看廣告復活（佔位模擬）</button>
-    <button class="btn sub" id="giveUpBtn">放棄，看結算</button>
+    <button class="btn sub" id="giveUpBtn">放棄結算 · 重打本章</button>
     <div class="tag" id="deadAdNote">廣告佔位模擬，未接 AdMob</div>
   </div>
 
@@ -286,7 +270,7 @@
     <h2 id="endTitle">🏆 農場守住了！</h2>
     <p id="endInfo"></p>
     <div class="statGrid">
-      <div class="stat"><b id="stRoom">0</b><span id="stRoomLabel">到達房間</span></div>
+      <div class="stat"><b id="stRoom">第1章</b><span id="stRoomLabel">大關卡</span></div>
       <div class="stat"><b id="stKill">0</b><span id="stKillLabel">擊退怪物</span></div>
       <div class="stat"><b id="stLv">1</b><span id="stLvLabel">最終等級</span></div>
       <div class="stat"><b id="stSeed">0</b><span id="stSeedLabel">收穫葵花籽 🌻</span></div>
@@ -339,17 +323,18 @@ function applyLanguage(){
   document.title=L('稻草人彈弓傳奇','Scarecrow Slingshot Legend');
   const lb=$('langBtn');if(lb){lb.textContent=isEN()?'中文':'EN';lb.setAttribute('aria-label',isEN()?'切換成中文':'Switch to English');}
   setText('resSeedsLabel','葵花籽','Seeds');
-  setText('resChapterLabel','闖關進度','Progress');
+  setText('resChapterLabel','目前大關卡','Chapter');
   setText('resGemsLabel','月光碎片','Moon Shards');
   setText('shopTitle','🛒 農場商城','🛒 Farm Shop');setText('weaponTitle','🎯 彈弓武器','🎯 Slingshots');
   setText('shopSeedsLabel','葵花籽','Seeds');setText('shopGemsLabel','月光碎片','Moon Shards');setText('shopScrollsLabel','強化卷軸','Scrolls');setText('wSeedsLabel','葵花籽','Seeds');setText('wGemsLabel','月光碎片','Moon Shards');setText('wScrollsLabel','強化卷軸','Scrolls');setText('navShopLabel','商城','Shop');setText('navWeaponLabel','武器','Weapons');
   setText('prototypeTag','原創原型 · 未上架','ORIGINAL PROTOTYPE');
   setText('gameTitle','稻草人彈弓傳奇','Scarecrow Slingshot Legend');
-  setHTML('homeIntro','血月之下，幽靈、骷髏、惡魔爬進農場。<br>移動中也能射，守住整章農田——活下去。','Under the blood moon, ghosts, skeletons and demons invade the farm.<br>Shoot while moving and survive every room.');
+  setHTML('homeIntro','血月之下，幽靈、骷髏、惡魔爬進農場。<br>移動中也能射，守住整章農田——活下去。','Under the blood moon, ghosts, skeletons and demons invade the farm.<br>Shoot while moving and clear the whole chapter.');
   setText('chapterTitle','🗺️ 闖關章節','🗺️ Chapters');
+  setText('chapterRule','一章打到底 · 死掉重打本章 · 過關等級技能重置','One chapter per run · death restarts it · level & skills reset each chapter');
   setHTML('featBox',
-   '🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>102 技能</b>（破格/S 低機率）<br>🚪 清房<b>自動進下一房/章</b> · 第 25 房 Boss<br>🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位',
-   '🎯 <b>Shoot while moving</b> · stones lead moving enemies<br>🪨 <b>12 shots</b>, auto-reload · pick 1 of 3 from <b>102 skills</b><br>🚪 Rooms advance automatically · boss in room 25<br>🧱 Dodge walls, spikes, fire and poison pools');
+   '🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>102 技能</b>（破格/S 低機率）<br>🚪 <b>一章打到底</b> · 章末 Boss · 死掉重打本章<br>🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位',
+   '🎯 <b>Shoot while moving</b> · stones lead moving enemies<br>🪨 <b>12 shots</b>, auto-reload · pick 1 of 3 from <b>102 skills</b><br>🚪 <b>One chapter, start to finish</b> · boss at the end · death restarts the chapter<br>🧱 Dodge walls, spikes, fire and poison pools');
   setText('prototypeNote','程式手繪美術 · 商城規劃佔位 · 無真實內購','Code-drawn art · shop is a placeholder · no real IAP');
   setText('dexTitle','🌾 技能圖鑑（102）','🌾 Skill Index (102)');
   setText('dexIntro','弓箭傳說技能機制對照＋原創流星大招 · 原創命名 · 強技能低機率 · 每局上限','102 original-named skills · rare power picks · per-run caps');
@@ -362,9 +347,9 @@ function applyLanguage(){
   setHTML('adDesc','這裡未來接 AdMob 激勵廣告<br>目前只是倒數模擬，不會真的播廣告','This is a simulated countdown placeholder.<br>No real advertisement will play.');
   setText('deadTitle','💀 稻草人倒下了…','💀 The Scarecrow Has Fallen…');
   setText('reviveBtn','🎬 看廣告復活（佔位模擬）','🎬 Simulated Revive (Placeholder)');
-  setText('giveUpBtn','放棄，看結算','Give Up and See Results');
+  setText('giveUpBtn','放棄結算 · 重打本章','Give Up · Restart Chapter');
   setText('deadAdNote','廣告佔位模擬，未接 AdMob','Simulated placeholder — no real ad');
-  setText('stRoomLabel','到達房間','Room Reached');
+  setText('stRoomLabel','大關卡','Chapter');
   setText('stKillLabel','擊退怪物','Monsters Defeated');
   setText('stLvLabel','最終等級','Final Level');
   setText('stSeedLabel','收穫葵花籽 🌻','Sunflower Seeds 🌻');
@@ -375,7 +360,7 @@ function applyLanguage(){
   const boss=G.enemies.find(e=>e.type==='boss');
   if(boss)$('bossName').textContent='👹 '+chapterBoss(CHAPTERS[G.chapter-1]);
   $('hint').textContent=G.player&&G.player.reloadT>0?L('🪨 換彈中… 移動躲避！','🪨 Reloading… keep moving!'):
-    G.gateOpen?L('🚪 自動進下一房…','🚪 Moving to the next room…'):
+    G.gateOpen?L('🚪 繼續前進…','🚪 Keep going…'):
     L('🎯 邊移動邊射擊 — 拖曳走位躲避','🎯 Drag to move — you shoot while moving');
   updateHud._hint=$('hint').textContent;
   renderChapterSelect();renderDex();renderShop();renderWeapons();updateHud();
@@ -400,28 +385,19 @@ const SAVE_KEY='scarecrow-save-v1';
 let SAVE={unlockedChapter:1,progress:{1:1},cleared:[],totalSeeds:0,runs:0,gems:120,scrolls:3,pity:0,lastFreeChest:'',cosmetic:'',weapons:{twig:{copies:1,lv:1,tier:0}},equipped:'twig',best:{kills:0,room:0,seeds:0,accuracy:0}};
 try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);SAVE={...SAVE,...d,weapons:{...SAVE.weapons,...(d.weapons||{})}};}}catch(e){}
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SAVE));}catch(e){}}
-let selChapter=clamp(SAVE.unlockedChapter,1,3),selRoom=SAVE.progress[selChapter]||1;
+let selChapter=clamp(SAVE.unlockedChapter,1,3),selRoom=1; // 只顯示/只選大關卡，每章一律從頭打（selRoom 僅 debug 相容）
 function renderChapterSelect(){
   const el=$('chapterSelect');if(!el)return;
   el.innerHTML='<div class="chRow">'+CHAPTERS.map((c,i)=>{
     const n=i+1,lock=n>SAVE.unlockedChapter,clear=SAVE.cleared.includes(n);
     return `<button class="chBtn ${n===selChapter?'sel':''} ${lock?'lock':''}" data-ch="${n}">${lock?'🔒':'🗺️'} ${isEN()?'Chapter '+n:'第'+n+'章'}<br>${chapterName(c)}${clear?' ✅':''}</button>`;}).join('')+'</div>'
-    +'<div id="roomRow">'+Array.from({length:CHAPTERS[selChapter-1].rooms},(_,i)=>{const r=i+1;
-      const unlock=SAVE.progress[selChapter]||1,lock=r>unlock&&!SAVE.cleared.includes(selChapter);
-      return `<button class="rmBtn ${r===selRoom?'sel':''} ${lock?'lock':''}" data-rm="${r}">${r===CHAPTERS[selChapter-1].rooms?'👹':r}</button>`;}).join('')+'</div>'
-    +`<div id="saveInfo">${isEN()?`Ch.${selChapter} ${chapterName(CHAPTERS[selChapter-1])} · to room ${SAVE.progress[selChapter]||1} · 🌻${SAVE.totalSeeds} · 💎${SAVE.gems} · ${SAVE.runs} runs`:`第${selChapter}章 ${CHAPTERS[selChapter-1].name} · 解鎖至第 ${SAVE.progress[selChapter]||1} 房 · 🌻${SAVE.totalSeeds} · 💎${SAVE.gems} · 出戰 ${SAVE.runs} 次`}</div>`;
-  const clearedRooms=SAVE.cleared.includes(selChapter)?25:Math.max(0,(SAVE.progress[selChapter]||1)-1);
-  const cp=$('chProgress');if(cp)cp.style.width=Math.max(4,clearedRooms/25*100)+'%';
-  const ct=$('chProgressText');if(ct)ct.textContent=isEN()?`Chapter ${selChapter} progress ${clearedRooms} / 25 rooms`+(SAVE.cleared.includes(selChapter)?' ✅ Cleared':''):'第'+selChapter+'章進度 '+clearedRooms+' / 25 房'+(SAVE.cleared.includes(selChapter)?' ✅ 已通關':'');
+    +`<div id="saveInfo">${isEN()?`Chapter ${selChapter} · ${chapterName(CHAPTERS[selChapter-1])}${SAVE.cleared.includes(selChapter)?' ✅ Cleared':''} · 🌻${SAVE.totalSeeds} · 💎${SAVE.gems} · ${SAVE.runs} runs`:`第${selChapter}章 ${CHAPTERS[selChapter-1].name}${SAVE.cleared.includes(selChapter)?' ✅ 已通關':''} · 🌻${SAVE.totalSeeds} · 💎${SAVE.gems} · 出戰 ${SAVE.runs} 次`}</div>`;
   const rs=$('resSeeds');if(rs){rs.textContent=SAVE.totalSeeds;
-    $('resChapter').textContent=selChapter+'-'+(SAVE.progress[selChapter]||1);
+    $('resChapter').textContent=isEN()?'Ch.'+selChapter:'第'+selChapter+'章';
     $('resGems').textContent=SAVE.gems;}
   el.querySelectorAll('.chBtn').forEach(b=>b.onclick=()=>{const n=+b.dataset.ch;
-    if(n>SAVE.unlockedChapter)return;selChapter=n;selRoom=SAVE.progress[n]||1;renderChapterSelect();});
-  el.querySelectorAll('.rmBtn').forEach(b=>b.onclick=()=>{const r=+b.dataset.rm;
-    const unlock=SAVE.progress[selChapter]||1;
-    if(r>unlock&&!SAVE.cleared.includes(selChapter))return;selRoom=r;renderChapterSelect();});
-  $('startBtn').textContent=isEN()?`▶ Start Chapter ${selChapter} · Room ${selRoom}`:`▶ 第${selChapter}章 第${selRoom}房 開始`;
+    if(n>SAVE.unlockedChapter)return;selChapter=n;selRoom=1;renderChapterSelect();});
+  $('startBtn').textContent=isEN()?`▶ Start Chapter ${selChapter} · ${chapterName(CHAPTERS[selChapter-1])}`:`▶ 第${selChapter}章 ${CHAPTERS[selChapter-1].name} 開始`;
 }
 // ---------- 武器系統（原創命名；稀有度/升級/合成比照弓箭傳說結構） ----------
 const RARITY=[{zh:'普通',en:'Common',color:'#cbb9a3'},{zh:'精良',en:'Great',color:'#5ee06b'},{zh:'稀有',en:'Rare',color:'#7ab8ff'},{zh:'史詩',en:'Epic',color:'#c9a7ff'},{zh:'傳說',en:'Legendary',color:'#ffd94d'}];
@@ -828,7 +804,7 @@ function spawnRoom(room){
       if(i===1&&room>=3)type='demon';
       let ex=rand(36,W-36),ey=rand(236,505);for(let k=0;k<8&&inWall(ex,ey,20);k++){ex=rand(36,W-36);ey=rand(236,505);}add(type,ex,ey);
     }
-    banner(isEN()?`🗺️ Ch.${G.chapter} ${chapterName(ch)} · Room ${room}`:'🗺️ 第'+G.chapter+'章 '+ch.name+' · 第'+room+'房');
+    if(room===1)banner(isEN()?`🗺️ Chapter ${G.chapter} · ${chapterName(ch)}`:'🗺️ 第'+G.chapter+'章 '+ch.name); // 只顯示大關卡，小關卡不跳字
   }
   updateHud();
 }
@@ -1138,7 +1114,7 @@ function update(dt){
   p.recoilX*=Math.exp(-14*dt);p.recoilY*=Math.exp(-14*dt);
   pushOutWalls(p,15); // 石牆擋路（每幀，含被擊退/傳送進牆）
   const hint=p.reloadT>0?L('🪨 換彈中… 移動躲避！','🪨 Reloading… keep moving!'):
-    G.gateOpen?L('🚪 自動進下一房…','🚪 Moving to the next room…'):L('🎯 邊移動邊射擊 — 拖曳走位躲避','🎯 Drag to move — you shoot while moving');
+    G.gateOpen?L('🚪 繼續前進…','🚪 Keep going…'):L('🎯 邊移動邊射擊 — 拖曳走位躲避','🎯 Drag to move — you shoot while moving');
   if(hint!==update._hint){update._hint=hint;$('hint').textContent=hint;}
 
   // 陷阱效果：地刺週期扎、火焰燒、毒沼毒（走 hurtPlayer，無敵幀防秒融）
@@ -1415,9 +1391,9 @@ function update(dt){
   G.texts=G.texts.filter(t=>t.life>0);
   G.shake=Math.max(0,G.shake-dt*30);
 
-  // 房間清空 → 開門並自動進下一房（不用走到鐵門）；Boss房通關自動進下一章
+  // 小關卡清空 → 自動前進（不顯示小關卡）；章末 Boss 打完 → 結算（不連貫進下一章）
   if(!G.enemies.length&&!G.gateOpen&&G.room<G.maxRoom){
-    G.gateOpen=true;G.autoNextT=1.0;banner(L('✅ 這塊田守住了！自動進下一房','✅ Field cleared! Next room…'));
+    G.gateOpen=true;G.autoNextT=1.0;banner(L('✅ 這塊田守住了！繼續前進','✅ Field cleared! Keep going…'));
     const unlock=Math.min(G.maxRoom,G.room+1);
     if((SAVE.progress[G.chapter]||1)<unlock){SAVE.progress[G.chapter]=unlock;saveGame();}}
   if(G.autoNextT>0){G.autoNextT-=dt;
@@ -1433,21 +1409,12 @@ function advanceStage(){
     spawnRoom(G.room);updateHud();
     if(p.xp>=p.xpNeed){p.xp-=p.xpNeed;p.lv++;p.xpNeed=5+(p.lv-1)*4;showLevelUp();}
     return;}
-  // 大關卡章節通關 → 自動進下一章（保留養成，回血50%）
-  if(G.chapter<3){
-    G.chapter++;G.maxRoom=CHAPTERS[G.chapter-1].rooms;G.room=1;
-    selChapter=G.chapter;selRoom=1;
-    p.x=W/2;p.y=H-145;p.vx=0;p.vy=0;p.ammo=p.maxAmmo;p.reloadT=0;
-    p.hp=clamp(p.hp+p.maxHp*0.5,0,p.maxHp);p.invuln=1.5;
-    banner(isEN()?`🗺️ Chapter ${G.chapter} ${chapterName(CHAPTERS[G.chapter-1])}`:'🗺️ 第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name);
-    spawnRoom(1);saveGame();renderChapterSelect();updateHud();
-    if(p.xp>=p.xpNeed){p.xp-=p.xpNeed;p.lv++;p.xpNeed=5+(p.lv-1)*4;showLevelUp();}
-    return;}
-  endGame(true); // 三章全通關才結算
+  // 大關卡通關不連貫（2026-12-22）：該局結束結算、解鎖下一章；等級/技能不帶入下一章，下一章全新一局
+  endGame(true);
 }
 function gainXp(n){
   const p=G.player;p.xp+=n;
-  if(G.autoNextT>0&&!G.enemies.length){updateHud();return;} // 清房/Boss通關先自動進下一房/章，升級到新房再跳
+  if(G.autoNextT>0&&!G.enemies.length){updateHud();return;} // 前進/結算前先不跳升級
   if(p.xp>=p.xpNeed&&G.state==='playing'){
     p.xp-=p.xpNeed;p.lv++;p.xpNeed=5+(p.lv-1)*4;
     showLevelUp();
@@ -1513,10 +1480,10 @@ $('doubleBtn').onclick=()=>{if(G.doubled)return;
     $('endPanel').classList.add('show');fillEnd();G.state='end';});};
 
 function updateDeadInfo(){
-  $('deadInfo').innerHTML=isEN()?`Fell in room ${G.room} · defeated ${G.kills} monsters<br>`+
-    (G.revived?'(Revive already used this run)':'Use the simulated revive once to keep defending the farm'):
-    `倒在第 ${G.room} 房 · 擊退 ${G.kills} 隻怪物<br>`+
-    (G.revived?'（本局已用過復活）':'可以看廣告佔位復活一次，繼續守農場');
+  $('deadInfo').innerHTML=isEN()?`Fell in Chapter ${G.chapter} · ${chapterName(CHAPTERS[G.chapter-1])} · defeated ${G.kills} monsters<br>`+
+    (G.revived?'(Revive already used — giving up restarts this chapter from scratch)':'Revive once to keep this run, or give up and restart the chapter from scratch'):
+    `倒在第${G.chapter}章 ${CHAPTERS[G.chapter-1].name} · 擊退 ${G.kills} 隻怪物<br>`+
+    (G.revived?'（本局已用過復活，放棄就重打本章全新一局）':'復活可續打本局；放棄就重打本章、等級技能重置');
 }
 function showDead(){
   const p=G.player;
@@ -1548,7 +1515,7 @@ function drawShareCard(){const c=$('shareCanvas');if(!c)return;const x=c.getCont
  x.fillText(shareTitle,360,120);
  x.font='700 34px sans-serif';x.fillStyle='#ffd94d';x.fillText(runTitle(),360,190);
  x.font='120px sans-serif';x.fillText('🌾',360,350);
- const rows=[[L('到達房間','Room'),G.chapter+'-'+G.room+' / '+G.maxRoom],[L('擊退怪物','Monsters'),G.kills],[L('命中率','Accuracy'),runAccuracy()+'%'],[L('誤傷農場雞','Chicken hits'),G.stats.chickenHits||0],[L('收穫葵花籽','Seeds'),'🌻 '+G.seeds],[L('最終等級','Level'),'Lv.'+G.player.lv]];
+ const rows=[[L('大關卡','Chapter'),isEN()?('Ch.'+G.chapter+' '+chapterName(CHAPTERS[G.chapter-1])):('第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name)],[L('擊退怪物','Monsters'),G.kills],[L('命中率','Accuracy'),runAccuracy()+'%'],[L('誤傷農場雞','Chicken hits'),G.stats.chickenHits||0],[L('收穫葵花籽','Seeds'),'🌻 '+G.seeds],[L('最終等級','Level'),'Lv.'+G.player.lv]];
  x.font='700 36px sans-serif';rows.forEach((r,i)=>{const y=450+i*72;x.fillStyle='#cbb99f';x.textAlign='left';x.fillText(r[0],110,y);x.fillStyle='#fff7ec';x.textAlign='right';x.fillText(String(r[1]),610,y);});
  x.textAlign='center';x.fillStyle='#d9b77e';x.font='700 28px sans-serif';x.fillText(L('守住農場，別打雞！','Guard the farm. Don\'t hit the chicken!'),360,910);}
 async function shareReport(){drawShareCard();const c=$('shareCanvas');
@@ -1558,7 +1525,7 @@ async function shareReport(){drawShareCard();const c=$('shareCanvas');
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='scarecrow-report.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
 
 function fillEnd(){
-  $('stRoom').textContent=G.room+' / '+G.maxRoom;
+  $('stRoom').textContent=(isEN()?'Ch.'+G.chapter:'第'+G.chapter+'章')+(G.lastWin?' ✅':'');
   $('stKill').textContent=G.kills;
   $('stLv').textContent=G.player.lv;
   $('stSeed').textContent=G.seeds+(G.doubled?L('（已翻倍）',' (doubled)'):'');
@@ -1569,8 +1536,9 @@ function fillEnd(){
 function updateEndText(){
   const win=!!G.lastWin;
   $('endTitle').textContent=win?L('🏆 農場守住了！惡魔王被打退了','🏆 The Farm Is Safe!') : L('🌾 農場失守，下次再來','🌾 The Farm Has Fallen');
-  $('endInfo').textContent=isEN()?(win?`Chapter ${G.chapter} ${chapterName(CHAPTERS[G.chapter-1])} cleared! `+(G.chapter<3?'The next chapter is unlocked.':'All three chapters cleared!'):`The scarecrow fell in Chapter ${G.chapter}, Room ${G.room}. Progress saved.`):
-    (win?('第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name+' 通關！'+(G.chapter<3?'下一章已解鎖。':'三章全通關！')):('稻草人倒在第'+G.chapter+'章第 '+G.room+' 房，進度已存檔，下次繼續。'));
+  $('endInfo').textContent=isEN()?(win?`Chapter ${G.chapter} ${chapterName(CHAPTERS[G.chapter-1])} cleared! `+(G.chapter<3?'Next chapter unlocked — it starts fresh at Lv.1 with no skills.':'All three chapters cleared!'):`The scarecrow fell in Chapter ${G.chapter} · ${chapterName(CHAPTERS[G.chapter-1])}. Level and skills reset — restart this chapter from the beginning.`):
+    (win?('第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name+' 通關！'+(G.chapter<3?'下一章已解鎖，等級技能全新開始。':'三章全通關！')):('稻草人倒在第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name+'。等級技能重置，從本章第一關重新開始。'));
+  $('againBtn').textContent=win?(G.chapter<3?L('▶ 下一章全新開始','▶ Next Chapter — Fresh Start'):L('↻ 再守一次','↻ Play Again')):L('↻ 重打本章（全新一局）','↻ Restart Chapter (Fresh Run)');
 }
 function endGame(win){
   G.state='end';joy=null;$('levelPanel').classList.remove('show');
@@ -1579,6 +1547,7 @@ function endGame(win){
     if(G.chapter<3)SAVE.unlockedChapter=Math.max(SAVE.unlockedChapter,G.chapter+1);}
   if(!G.seedsSaved){G.seedsSaved=true;SAVE.totalSeeds+=G.seeds;}
   if(win&&G.chapter<3){selChapter=G.chapter+1;selRoom=1;}
+  else{selChapter=G.chapter;selRoom=1;} // 死掉重打本章第一關；三章全通再守一次也是本章全新一局
   G.lastWin=win;
   SAVE.best=SAVE.best||{kills:0,room:0,seeds:0,accuracy:0};
   SAVE.best.kills=Math.max(SAVE.best.kills,G.kills);SAVE.best.room=Math.max(SAVE.best.room,G.room);
@@ -1588,7 +1557,7 @@ function endGame(win){
   fillEnd();$('endPanel').classList.add('show');updateHud();
 }
 function startGame(){
-  G.chapter=selChapter;G.maxRoom=CHAPTERS[selChapter-1].rooms;G.room=Math.min(selRoom,G.maxRoom);G.kills=0;G.seeds=0;G.time=0;G.revived=false;G.doubled=false;G.seedsSaved=false;
+  G.chapter=selChapter;G.maxRoom=CHAPTERS[selChapter-1].rooms;G.room=clamp(selRoom||1,1,G.maxRoom);selRoom=1;G.kills=0;G.seeds=0;G.time=0;G.revived=false;G.doubled=false;G.seedsSaved=false; // 玩家入口一律本章第一關全新一局（startAt debug 可指定）
   SAVE.runs++;saveGame();
   G.player=newPlayer();G.parts=[];G.texts=[];G.gems=[];G.pickups=[];G.allies=[];G.trails=[];G.meteors=[];G.blasts=[];
   G.stats={shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0,chickenHits:0,meteorWaves:0,meteorCount:0,meteorDamage:0,meteorWaveAt:[]};G.chicken={x:70,y:610,vx:38,dir:1,scared:0};
@@ -1606,13 +1575,9 @@ function updateHud(){
   if(G.state==='playing'&&nowMs-(updateHud._t||0)<90&&!srChanged)return; // HUD 節流，技能列變化不跳過
   updateHud._t=nowMs;
   const p=G.player;
-  $('roomPill').textContent='🗺️ '+G.chapter+'-'+G.room+' / '+G.maxRoom;
+  $('roomPill').textContent=isEN()?('🗺️ Ch.'+G.chapter+' '+chapterName(CHAPTERS[G.chapter-1])):('🗺️ 第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name);
   $('lvPill').textContent='⭐ Lv.'+p.lv;
   const lb=$('lvBadge');if(lb)lb.textContent='⭐ Lv.'+p.lv;
-  const rp=$('roomProgress'),rpKey=G.chapter+'-'+G.room;
-  if(rp&&updateHud._rp!==rpKey){updateHud._rp=rpKey;
-    rp.innerHTML=Array.from({length:G.maxRoom},(_,i)=>{const r=i+1;
-      return `<i class="${r<G.room?'done':r===G.room?'now':''} ${r===G.maxRoom?'boss':''}"></i>`;}).join('');}
   const sr=$('skillRow'),srKey=JSON.stringify(p.upgrades);
   if(sr&&updateHud._sr!==srKey){updateHud._sr=srKey;
     sr.innerHTML=Object.entries(p.upgrades).map(([id,lv])=>{
@@ -1891,7 +1856,7 @@ function drawGate(){
   ctx.fillStyle='#332226';ctx.fillRect(gx-78,gy-64,156,14);
   ctx.fillStyle='#1a0d0f';ctx.fillRect(gx-54,gy-50,108,68); // 門洞黑底
   ctx.font='900 15px sans-serif';ctx.textAlign='center';
-  const gateLabel=G.room>=G.maxRoom?L('☠ 惡魔王的田',"☠ Boss Field"):(isEN()?('Field '+(G.room+1)+' →'):('第 '+(G.room+1)+' 塊田 →'));
+  const gateLabel=G.room>=G.maxRoom?L('☠ 惡魔王的田',"☠ Boss Field"):L('下一塊田 →','Next Field →');
   ctx.strokeStyle='#000000cc';ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeText(gateLabel,gx,gy-53);
   ctx.fillStyle='#ffe9b0';ctx.fillText(gateLabel,gx,gy-53);
   if(G.gateOpen){
