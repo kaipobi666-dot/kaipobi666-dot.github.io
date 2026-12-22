@@ -2,12 +2,16 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>稻草人彈弓傳奇</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{background:#050505;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow:hidden}
-  #wrap{position:relative;width:min(390px,100vw);height:min(844px,100vh);background:#0a0708;overflow:hidden;box-shadow:0 0 60px #7a0d12aa,0 0 0 1px #3a0d10}
+  :root{--navH:calc(62px + env(safe-area-inset-bottom,0px));--safeT:env(safe-area-inset-top,0px)}
+  html,body{height:100%;overscroll-behavior:none}
+  body{background:#050505;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;min-height:100dvh;overflow:hidden}
+  #wrap{position:relative;width:min(390px,100vw);height:min(844px,100vh);height:min(844px,100dvh);background:#0a0708;overflow:hidden;box-shadow:0 0 60px #7a0d12aa,0 0 0 1px #3a0d10}
+  button{font-family:inherit;touch-action:manipulation}
+  button:focus-visible{outline:2px solid #ffe9b0;outline-offset:2px}
   canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
   /* HUD */
   #hud{position:absolute;top:0;left:0;right:0;padding:8px 10px 8px;background:linear-gradient(#000000dd,#00000088 70%,#0000);color:#e8dcc8;pointer-events:none;z-index:5;border-bottom:1px solid #7a0d1255}
@@ -25,11 +29,17 @@
   #bossName{text-align:center;font-size:13px;font-weight:900;letter-spacing:3px;color:#ff5040;text-shadow:0 0 8px #c8102e,0 1px 3px #000}
   #bossBarWrap{height:12px;background:#140405;border:1px solid #c22e3e;border-radius:2px;overflow:hidden}
   #bossBar{height:100%;width:100%;background:repeating-linear-gradient(90deg,#e01e2e 0 18px,#6e0a10 18px 20px)}
-  #hint{box-shadow:0 4px 14px #000c,inset 0 1px 0 #ffffff22;position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:5;background:#0d0406dd;color:#e8c9b0;font-size:13px;font-weight:800;letter-spacing:1px;padding:7px 16px;border-radius:4px;pointer-events:none;white-space:nowrap;border:1px solid #8a1a20}
-  #roomBanner{transform:scale(.8);transition:opacity .3s,transform .45s cubic-bezier(.2,1.6,.4,1);position:absolute;top:166px;left:0;right:0;text-align:center;z-index:6;color:#f3e3d3;font-size:30px;font-weight:900;letter-spacing:4px;text-shadow:0 0 18px #c8102e,0 2px 8px #000;pointer-events:none;opacity:0;transition:opacity .3s}
+  #hint{box-shadow:0 4px 14px #000c,inset 0 1px 0 #ffffff22;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;background:#0d0406dd;color:#e8c9b0;font-size:13px;font-weight:800;letter-spacing:1px;padding:7px 16px;border-radius:4px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;border:1px solid #8a1a20}
+  /* 任一面板開啟時隱藏戰鬥 HUD/提示，避免透出重疊（App 式乾淨介面） */
+  #wrap:has(.panel.show) #hud,#wrap:has(.panel.show) #hint,#wrap:has(.panel.show) #roomBanner{opacity:0;visibility:hidden}
+  #hud,#hint{transition:opacity .18s}
+  /* 房間標題改底部單行小膠囊（提示列上方），短暫顯示後淡出，永不遮怪物/鐵門/HUD */
+  #roomBanner{transform:translateX(-50%) scale(.92);transition:opacity .3s,transform .35s cubic-bezier(.2,1.6,.4,1);position:absolute;bottom:calc(58px + env(safe-area-inset-bottom,0px));left:50%;width:max-content;max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;z-index:6;color:#ffe9e0;font-size:17px;line-height:1.25;font-weight:900;letter-spacing:1px;text-shadow:0 1px 3px #000;background:#120607d9;border:1px solid #c22e3e;border-radius:999px;padding:7px 16px;box-shadow:0 4px 16px #000c,inset 0 1px 0 #ffffff22;pointer-events:none;opacity:0}
   /* Panels */
-  .panel{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 30%,#2a0a0eee,#070304f2 70%);color:#e8dcc8;text-align:center}
+  .panel{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(20px + var(--safeT)) 20px calc(var(--navH) + 16px);background:radial-gradient(ellipse at 50% 28%,#2a0a0e,#070304 72%);color:#e8dcc8;text-align:center;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
+  .panel::-webkit-scrollbar{display:none}
   .panel.show{display:flex}
+  #endPanel{justify-content:flex-start}
   .panel h1{font-size:36px;line-height:1.3;letter-spacing:3px;color:#f3e3d3;text-shadow:0 0 22px #c8102e99,0 3px 0 #4a0a0e}
   .panel h2{font-size:26px;letter-spacing:2px;color:#f3e3d3;text-shadow:0 0 14px #c8102e88;margin-bottom:10px}
   .panel p{font-size:15px;line-height:1.7;color:#cbb9a3}
@@ -50,36 +60,41 @@
   .stat{background:#160809cc;border:1px solid #5e141a;border-radius:4px;padding:10px}
   .stat b{font-size:22px;color:#ff6a55;display:block}
   .stat span{font-size:12.5px;color:#a88f7a}
-  #chapterSelect .chRow{display:flex;gap:8px;justify-content:center}
-  .chBtn{flex:1;background:#1c0d10;color:#e8dcc8;border:1px solid #8a1a20;border-radius:4px;padding:9px 4px;font-weight:900;cursor:pointer;font-size:14px}
+  #chapterSelect .chRow{display:flex;gap:7px;justify-content:center}
+  .chBtn{flex:1;min-height:46px;background:#1c0d10;color:#e8dcc8;border:1px solid #8a1a20;border-radius:8px;padding:6px 2px;font-weight:900;cursor:pointer;font-size:13px;line-height:1.35}
   .chBtn.sel{background:linear-gradient(#8a1018,#5e0a10);color:#ffe9e0;border-color:#ff5040}
   .chBtn.lock{opacity:.38}
-  #roomRow{display:flex;gap:5px;justify-content:center;margin-top:8px;flex-wrap:wrap}
-  .rmBtn{width:34px;height:30px;font-size:13px;border-radius:4px;background:#160809;color:#cbb9a3;border:1px solid #5e141a;font-weight:800;cursor:pointer}
-  .rmBtn.sel{background:#c8102e;color:#fff}
+  /* 25 房改 9 欄×3 列（Boss 在第3列），不再多出一整列把首頁撐爆 */
+  #roomRow{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:8px}
+  .rmBtn{flex:0 0 calc((100% - 32px)/9);height:28px;font-size:12.5px;border-radius:6px;background:#160809;color:#cbb9a3;border:1px solid #5e141a;font-weight:800;cursor:pointer}
+  .rmBtn.sel{background:#c8102e;color:#fff;border-color:#ff7a6a}
   .rmBtn.lock{opacity:.3}
-  #saveInfo{font-size:12.5px;color:#a88f7a;margin-top:8px}
-  .feat{text-align:left;font-size:14.5px;line-height:1.85;background:#0d0406cc;border:1px solid #5e141a;border-radius:4px;padding:12px 18px;margin-top:14px;color:#cbb9a3}
+  #saveInfo{font-size:11.5px;line-height:1.45;color:#a88f7a;margin-top:7px}
+  .feat{text-align:left;font-size:13px;line-height:1.6;background:#0d0406cc;border:1px solid #5e141a;border-radius:10px;padding:9px 14px;margin-top:10px;color:#cbb9a3}
 
   /* 首頁結構：頂部資源列/主角/章節卡/大按鈕/底部導覽（原創暗黑農場） */
-  #homePanel{justify-content:flex-start;padding:14px 18px 76px;overflow-y:auto}
-  #topBar{display:flex;gap:8px;width:100%;justify-content:space-between}
-  .res{flex:1;background:linear-gradient(#241016e6,#120607e6);border:1px solid #8a1a20;border-radius:20px;padding:5px 8px;font-size:13px;font-weight:900;color:#ffe9b0}
-  .res span{display:block;font-size:10px;color:#a88f7a;letter-spacing:2px}
-  #heroBadge{font-size:64px;line-height:1;margin:10px 0 2px;filter:drop-shadow(0 0 18px #c8102e88)}
-  #homePanel h1{font-size:32px}
-  .chapterCard{width:100%;margin-top:12px;background:linear-gradient(160deg,#2a0d12,#120607);border:1px solid #c22e3e;border-radius:12px;padding:12px;box-shadow:0 8px 24px #000c,inset 0 1px 0 #ffffff22}
-  .chapterCard .chTitle{font-size:13px;letter-spacing:4px;color:#ff8a7a;font-weight:900}
-  #chProgressWrap{height:10px;background:#1a0507;border:1px solid #8a1a20;border-radius:6px;overflow:hidden;margin-top:10px}
+  #homePanel{justify-content:flex-start;padding:calc(10px + var(--safeT)) 16px calc(var(--navH) + 14px);overflow-y:auto;scroll-padding-bottom:calc(var(--navH) + 14px)}
+  #topBar{display:flex;gap:7px;width:100%;justify-content:space-between}
+  .res{flex:1;background:linear-gradient(#241016,#120607);border:1px solid #8a1a20;border-radius:16px;padding:4px 6px;font-size:13px;font-weight:900;color:#ffe9b0;white-space:nowrap}
+  .res span{display:block;font-size:9.5px;color:#a88f7a;letter-spacing:1.5px}
+  #heroBadge{font-size:46px;line-height:1.05;margin:7px 0 0;filter:drop-shadow(0 0 18px #c8102e88)}
+  #homePanel h1{font-size:30px;line-height:1.22;margin-top:2px}
+  #homeIntro{margin-top:5px!important;font-size:13.5px!important;line-height:1.55}
+  .chapterCard{width:100%;margin-top:10px;background:linear-gradient(160deg,#2a0d12,#120607);border:1px solid #c22e3e;border-radius:14px;padding:10px 12px 11px;box-shadow:0 8px 24px #000c,inset 0 1px 0 #ffffff22}
+  .chapterCard .chTitle{font-size:12.5px;letter-spacing:4px;color:#ff8a7a;font-weight:900}
+  #chProgressWrap{height:9px;background:#1a0507;border:1px solid #8a1a20;border-radius:6px;overflow:hidden;margin-top:8px}
   #chProgress{height:100%;background:linear-gradient(90deg,#c8102e,#ff7a3d);width:4%}
-  #chProgressText{font-size:12px;color:#cbb9a3;margin-top:5px;font-weight:800}
-  #startBtn{width:100%;font-size:23px;padding:16px;border-radius:12px;background:linear-gradient(#d81e2e,#7a0d12)}
-  #bottomNav{position:absolute;left:0;right:0;bottom:0;z-index:12;display:flex;background:#0d0406f2;border-top:1px solid #8a1a20;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
-  #bottomNav button{flex:1;background:none;border:none;color:#a88f7a;font-size:12px;font-weight:900;cursor:pointer;padding:4px 0}
-  #bottomNav button b{display:block;font-size:22px}
-  #bottomNav button.sel{color:#ffe9b0}
-  #dexPanel{justify-content:flex-start;padding:18px 18px 76px}
-  #dexList{width:100%;overflow-y:auto;text-align:left;margin-top:10px;padding-right:4px}
+  #chProgressText{font-size:11.5px;color:#cbb9a3;margin-top:4px;font-weight:800}
+  #startBtn{width:100%;min-height:56px;margin-top:12px;font-size:21px;letter-spacing:1px;line-height:1.25;padding:14px 10px;border-radius:14px;background:linear-gradient(#d81e2e,#7a0d12);position:sticky;bottom:calc(var(--navH) + 8px);z-index:3}
+  #prototypeNote{margin-top:10px}
+  /* 底部導覽：實底不透明 + 固定高度，內容區以 --navH 預留，永不遮擋 */
+  #bottomNav{position:absolute;left:0;right:0;bottom:0;z-index:12;display:flex;gap:6px;background:#0d0406;border-top:1px solid #8a1a20;padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 24px #000a}
+  #bottomNav button{flex:1;min-height:50px;background:none;border:none;border-radius:12px;color:#a88f7a;font-size:12px;font-weight:900;cursor:pointer;padding:3px 0}
+  #bottomNav button b{display:block;font-size:21px;line-height:1.15}
+  #bottomNav button.sel{color:#ffe9b0;background:#2a0d12;box-shadow:inset 0 0 0 1px #8a1a20}
+  #dexPanel{justify-content:flex-start;padding:calc(14px + var(--safeT)) 16px calc(var(--navH) + 12px)}
+  #dexTitle{margin-right:56px} /* 標題讓開右上 EN，中英都不重疊 */
+  #dexList{flex:1;min-height:0;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;text-align:left;margin-top:10px;padding:0 2px 8px;scrollbar-width:thin}
   .dexTier{font-size:14px;font-weight:900;letter-spacing:3px;margin:14px 0 6px}
   .dexItem{display:flex;gap:10px;align-items:center;background:#160809cc;border:1px solid #5e141a;border-radius:8px;padding:8px 10px;margin-bottom:6px}
   .dexItem .ico{font-size:24px;width:38px;text-align:center}
@@ -102,6 +117,59 @@
   .skillChip{position:relative;width:30px;height:30px;background:#120607d9;border:1px solid #8a1a20;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:17px}
   .skillChip em{position:absolute;right:-3px;bottom:-5px;background:#c8102e;color:#fff;font-size:10px;font-style:normal;font-weight:900;border-radius:8px;padding:0 4px}
   .card .tier{font-size:11px;font-weight:900;letter-spacing:2px}
+  #langBtn{position:absolute;right:10px;top:calc(116px + var(--safeT));z-index:13;min-width:52px;min-height:38px;background:#120607e6;color:#ffe9b0;border:1px solid #c22e3e;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 3px 10px #000c}
+  #langBtn:active{transform:scale(.96)}
+  #wrap:has(#homePanel.show) #topBar{padding-right:62px}
+  #wrap:has(#homePanel.show) #langBtn,#wrap:has(#dexPanel.show) #langBtn{top:calc(10px + var(--safeT));bottom:auto;right:14px}
+  /* 結算/升級/死亡/廣告面板開啟時隱藏 EN，永不壓卡片（首頁/戰鬥仍可切換） */
+  #wrap:has(#endPanel.show) #langBtn,#wrap:has(#levelPanel.show) #langBtn,#wrap:has(#deadPanel.show) #langBtn,#wrap:has(#adPanel.show) #langBtn{display:none}
+  /* 矮螢幕（SE/小安卓）：再壓一階，首頁仍一屏看完、不被導覽遮 */
+  @media (max-height:760px){
+    #heroBadge{font-size:34px;margin-top:4px}
+    #homePanel h1{font-size:25px}
+    #homeIntro{display:none}
+    .feat{font-size:12px;line-height:1.5;padding:7px 12px}
+    #startBtn{min-height:50px;font-size:19px;padding:11px 8px}
+    .rmBtn{height:25px}
+    .chBtn{min-height:42px}
+  }
+  html[lang="en"] #homePanel h1{font-size:26px}
+  html[lang="en"] #startBtn{font-size:19px}
+  html[lang="en"] .feat{font-size:12.5px}
+  html[lang="en"] .chBtn{font-size:12px}
+  /* 商城/武器（弓箭傳說式結構：雙貨幣/寶箱/稀有度格/升級合成，原創農場命名） */
+  #shopPanel,#weaponPanel{justify-content:flex-start;padding:calc(12px + var(--safeT)) 14px calc(var(--navH) + 12px)}
+  .wallet{display:flex;gap:7px;width:100%}
+  .wallet .res{font-size:15px;padding:7px 6px}
+  .shopScroll{flex:1;min-height:0;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;text-align:left;margin-top:10px;padding:0 2px 10px;scrollbar-width:thin}
+  .zoneTitle{font-size:14px;font-weight:900;letter-spacing:3px;color:#ff8a7a;margin:14px 0 7px}
+  .zoneTitle:first-child{margin-top:2px}
+  .shopGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .shopCard{background:linear-gradient(160deg,#241016,#120607);border:1px solid #8a1a20;border-radius:12px;padding:11px 10px;color:#e8dcc8;text-align:center;box-shadow:0 6px 18px #000a}
+  .shopCard .big{font-size:38px;line-height:1.15}
+  .shopCard b{display:block;font-size:15px;margin-top:2px}
+  .shopCard span{display:block;font-size:11.5px;color:#b39d85;line-height:1.45;margin-top:2px;min-height:33px}
+  .buyBtn{margin-top:7px;width:100%;min-height:38px;border-radius:9px;border:1px solid #ff7a6a;background:linear-gradient(#d81e2e,#7a0d12);color:#ffe9e0;font-size:13.5px;font-weight:900;cursor:pointer;padding:7px 4px}
+  .buyBtn:disabled{opacity:.42;cursor:not-allowed}
+  .buyBtn.gold{background:linear-gradient(#a8741a,#6e4a0d);border-color:#ffd94d}
+  .buyBtn.ghost{background:#1c1214;border-color:#5e141a;color:#a88f7a}
+  #shopMsg{min-height:20px;font-size:13px;font-weight:800;color:#ffe9b0;margin-top:8px;text-align:center}
+  .odds{font-size:11px;color:#a88f7a;line-height:1.5;margin-top:6px}
+  .equipHero{width:100%;background:radial-gradient(ellipse at 50% 30%,#3a0d12,#120607 75%);border:1px solid #c22e3e;border-radius:14px;padding:12px;text-align:center;box-shadow:0 8px 24px #000c}
+  .equipHero .big{font-size:54px;line-height:1.1;filter:drop-shadow(0 0 16px #c8102e88)}
+  .equipHero b{font-size:19px;display:block}
+  .equipHero span{font-size:12.5px;color:#cbb9a3;line-height:1.55;display:block}
+  .wGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .wCard{background:linear-gradient(160deg,#1e0d10,#120607);border:2px solid #5e141a;border-radius:12px;padding:9px 6px;color:#e8dcc8;text-align:center;cursor:pointer;min-height:118px}
+  .wCard.sel{box-shadow:0 0 0 2px #ffe9b0,0 6px 18px #000c}
+  .wCard.lock{opacity:.45}
+  .wCard .big{font-size:34px;line-height:1.15}
+  .wCard b{display:block;font-size:13px;line-height:1.3}
+  .wCard span{display:block;font-size:10.5px;color:#b39d85;line-height:1.4}
+  .wActions{display:flex;gap:8px;width:100%;margin-top:10px}
+  .wActions .buyBtn{margin-top:0;flex:1;font-size:12.5px;white-space:nowrap;padding:7px 2px}
+  #wrap:has(#shopPanel.show) #langBtn,#wrap:has(#weaponPanel.show) #langBtn{top:calc(10px + var(--safeT));bottom:auto;right:14px}
+  @media (prefers-reduced-motion:reduce){.card{animation:none}#roomBanner{transition:none}}
 </style>
 </head>
 <body>
@@ -123,74 +191,94 @@
     <div id="bossWrap"><div id="bossName">👹 惡魔王</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
   </div>
   <div id="roomBanner"></div>
+  <button id="langBtn" type="button" aria-label="Switch language">EN</button>
   <div id="hint">👆 拖曳移動 · 移動中也會自動彈射</div>
 
   <!-- 首頁：頂部資源列/主角/章節卡/大按鈕（弓箭傳說式結構，原創設計） -->
   <div class="panel show" id="homePanel">
     <div id="topBar">
-      <div class="res">🌻 <b id="resSeeds">0</b><span>葵花籽</span></div>
-      <div class="res">🗺️ <b id="resChapter">1-1</b><span>闖關進度</span></div>
-      <div class="res">⚔️ <b id="resRuns">0</b><span>出戰次數</span></div>
+      <div class="res">🌻 <b id="resSeeds">0</b><span id="resSeedsLabel">葵花籽</span></div>
+      <div class="res">🗺️ <b id="resChapter">1-1</b><span id="resChapterLabel">闖關進度</span></div>
+      <div class="res">💎 <b id="resGems">0</b><span id="resGemsLabel">月光碎片</span></div>
     </div>
     <div id="heroBadge">🧑‍🌾</div>
-    <div style="font-size:12px;letter-spacing:6px;color:#c22e3e">原創原型 · 未上架</div>
-    <h1>稻草人彈弓傳奇</h1>
-    <p style="margin-top:6px;font-size:14px">血月之下，幽靈、骷髏、惡魔爬進農場。<br>移動中也能射，守住整章農田——活下去。</p>
+    <div id="prototypeTag" style="font-size:12px;letter-spacing:6px;color:#c22e3e">原創原型 · 未上架</div>
+    <h1 id="gameTitle">稻草人彈弓傳奇</h1>
+    <p id="homeIntro" style="margin-top:6px;font-size:14px">血月之下，幽靈、骷髏、惡魔爬進農場。<br>移動中也能射，守住整章農田——活下去。</p>
     <div class="chapterCard">
-      <div class="chTitle">🗺️ 闖關章節</div>
+      <div class="chTitle" id="chapterTitle">🗺️ 闖關章節</div>
       <div id="chapterSelect" style="width:100%;margin-top:10px"></div>
       <div id="chProgressWrap"><div id="chProgress"></div></div>
       <div id="chProgressText"></div>
     </div>
     <button class="btn" id="startBtn">▶ 開始守農場</button>
-    <div class="feat" style="width:100%">
-      🎯 <b>移動中也能射擊</b>，邊走位邊自動拉彈弓<br>
-      🪨 彈藥 <b>12 發</b>，打完自動換彈（換彈時不能射）<br>
-      🎯 彈藥<b>直射預判</b>怪物走位，直線命中<br>
-      🌾 升級三選一：弓箭傳說101技能機制（原創命名）<br>🏆 品質分級：破格/S強技能低機率，每局上限（破格×1、S×2、強技能合計×3）<br>
-      🚪 清房<b>自動進下一房</b>，章節通關<b>自動進下一章</b><br>
-      👹 每章第25房挑戰 Boss<br>
-      🧱 石牆擋路擋彈 · 地刺/火焰/毒沼陷阱小心走位
+    <div class="feat" id="featBox" style="width:100%">
+      🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>
+      🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>101 技能</b><br>
+      🚪 清房<b>自動進下一房/章</b> · 第 25 房 Boss<br>
+      🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位
     </div>
-    <div class="tag">原型版：美術為程式手繪 · 廣告為佔位模擬（未接 AdMob）· 無內購</div>
+    <div class="tag" id="prototypeNote">程式手繪美術 · 廣告佔位 · 無內購</div>
   </div>
 
   <!-- 技能圖鑑 -->
   <div class="panel" id="dexPanel">
-    <h2>🌾 技能圖鑑（101）</h2>
-    <p style="font-size:13px">弓箭傳說101技能機制 · 原創命名 · 強技能低機率 · 每局上限</p>
+    <h2 id="dexTitle">🌾 技能圖鑑（101）</h2>
+    <p id="dexIntro" style="font-size:13px">弓箭傳說101技能機制 · 原創命名 · 強技能低機率 · 每局上限</p>
     <div id="dexList"></div>
   </div>
 
+  <!-- 商城：寶箱/貨幣/外觀/去廣告（規劃佔位，無真實內購） -->
+  <div class="panel" id="shopPanel">
+    <h2 id="shopTitle">🛒 農場商城</h2>
+    <div class="wallet"><div class="res">🌻 <b id="shopSeeds">0</b><span id="shopSeedsLabel">葵花籽</span></div>
+    <div class="res">💎 <b id="shopGems">0</b><span id="shopGemsLabel">月光碎片</span></div>
+    <div class="res">📜 <b id="shopScrolls">0</b><span id="shopScrollsLabel">強化卷軸</span></div></div>
+    <div id="shopMsg" role="status"></div>
+    <div class="shopScroll" id="shopScroll"></div>
+  </div>
+
+  <!-- 武器：裝備/稀有度/升級/合成 -->
+  <div class="panel" id="weaponPanel">
+    <h2 id="weaponTitle">🎯 彈弓武器</h2>
+    <div class="wallet"><div class="res">🌻 <b id="wSeeds">0</b><span id="wSeedsLabel">葵花籽</span></div>
+    <div class="res">💎 <b id="wGems">0</b><span id="wGemsLabel">月光碎片</span></div>
+    <div class="res">📜 <b id="wScrolls">0</b><span id="wScrollsLabel">強化卷軸</span></div></div>
+    <div id="weaponMsg" role="status" style="min-height:20px;font-size:13px;font-weight:800;color:#ffe9b0;margin-top:8px"></div>
+    <div class="shopScroll" id="weaponScroll"></div>
+  </div>
+
   <nav id="bottomNav">
-    <button id="navHome" class="sel"><b>🌾</b>守田</button>
-    <button id="navChapter"><b>🗺️</b>章節</button>
-    <button id="navDex"><b>📖</b>技能</button>
+    <button id="navShop"><b>🛒</b><span id="navShopLabel">商城</span></button>
+    <button id="navWeapon"><b>🎯</b><span id="navWeaponLabel">武器</span></button>
+    <button id="navHome" class="sel"><b>🌾</b><span id="navHomeLabel">守田</span></button>
+    <button id="navChapter"><b>🗺️</b><span id="navChapterLabel">章節</span></button>
+    <button id="navDex"><b>📖</b><span id="navDexLabel">技能</span></button>
   </nav>
 
   <!-- 升級三選一 -->
   <div class="panel" id="levelPanel">
-    <h2>⭐ 升級！選一種技能</h2>
+    <h2 id="levelTitle">⭐ 升級！選一種技能</h2>
     <div id="cards"></div>
     <button class="btn ad" id="rerollBtn">🎬 看廣告免費重抽（佔位）</button>
-    <div class="tag">廣告佔位模擬，未接 AdMob，不會真的播放廣告</div>
+    <div class="tag" id="levelAdNote">廣告佔位模擬，未接 AdMob，不會真的播放廣告</div>
   </div>
 
   <!-- 廣告佔位 -->
   <div class="panel" id="adPanel">
     <h2 id="adTitle">🎬 廣告佔位</h2>
-    <p>這裡未來接 AdMob 激勵廣告<br>目前只是倒數模擬，不會真的播廣告</p>
+    <p id="adDesc">這裡未來接 AdMob 激勵廣告<br>目前只是倒數模擬，不會真的播廣告</p>
     <div id="adCount">3</div>
     <p id="adReward"></p>
   </div>
 
   <!-- 死亡 / 復活 -->
   <div class="panel" id="deadPanel">
-    <h2>💀 稻草人倒下了…</h2>
+    <h2 id="deadTitle">💀 稻草人倒下了…</h2>
     <p id="deadInfo"></p>
     <button class="btn ad" id="reviveBtn">🎬 看廣告復活（佔位模擬）</button>
     <button class="btn sub" id="giveUpBtn">放棄，看結算</button>
-    <div class="tag">廣告佔位模擬，未接 AdMob</div>
+    <div class="tag" id="deadAdNote">廣告佔位模擬，未接 AdMob</div>
   </div>
 
   <!-- 結算 -->
@@ -198,14 +286,17 @@
     <h2 id="endTitle">🏆 農場守住了！</h2>
     <p id="endInfo"></p>
     <div class="statGrid">
-      <div class="stat"><b id="stRoom">0</b><span>到達房間</span></div>
-      <div class="stat"><b id="stKill">0</b><span>擊退怪物</span></div>
-      <div class="stat"><b id="stLv">1</b><span>最終等級</span></div>
-      <div class="stat"><b id="stSeed">0</b><span>收穫葵花籽 🌻</span></div>
+      <div class="stat"><b id="stRoom">0</b><span id="stRoomLabel">到達房間</span></div>
+      <div class="stat"><b id="stKill">0</b><span id="stKillLabel">擊退怪物</span></div>
+      <div class="stat"><b id="stLv">1</b><span id="stLvLabel">最終等級</span></div>
+      <div class="stat"><b id="stSeed">0</b><span id="stSeedLabel">收穫葵花籽 🌻</span></div>
     </div>
+    <div class="tag" id="endTitleRank"></div>
+    <canvas id="shareCanvas" width="720" height="960" style="position:static;flex:none;width:135px;height:auto;aspect-ratio:3/4;max-width:45%;border-radius:14px;border:2px solid #d9b77e;margin:8px auto;display:block;pointer-events:none"></canvas>
+    <button class="btn" id="shareBtn">📸 下載／分享成績單</button>
     <button class="btn ad" id="doubleBtn">🎬 看廣告結算翻倍（佔位）</button>
     <button class="btn" id="againBtn">↻ 再守一次</button>
-    <div class="tag">廣告佔位模擬，未接 AdMob · 無內購</div>
+    <div class="tag" id="endAdNote">廣告佔位模擬，未接 AdMob · 無內購</div>
   </div>
 </div>
 
@@ -224,6 +315,75 @@ const easeOutCubic=t=>1-Math.pow(1-t,3);
 const easeOutBack=t=>{const c=1.70158;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2);};
 const easeInOut=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
 
+// ---------- 中英文切換（Gamevision 英文選項） ----------
+const LANG_KEY='scarecrow-lang-v1';
+let LANG='zh';
+try{
+  const q=new URLSearchParams(location.search).get('lang');
+  const saved=localStorage.getItem(LANG_KEY);
+  LANG=(q==='en'||q==='zh')?q:((saved==='en'||saved==='zh')?saved:'zh');
+}catch(e){}
+const isEN=()=>LANG==='en';
+const L=(zh,en)=>isEN()?en:zh;
+const CHAPTER_EN=[{name:'Blood Moon Farm',boss:'Demon King'},{name:'Bone Wasteland',boss:'Skeleton Warlord'},{name:'Demon Nest',boss:'Hell Sovereign'}];
+const chapterName=c=>isEN()?CHAPTER_EN[CHAPTERS.indexOf(c)].name:c.name;
+const chapterBoss=c=>isEN()?CHAPTER_EN[CHAPTERS.indexOf(c)].boss:c.boss;
+const enemyLabel=type=>L(ETYPES[type].label,{ghost:'Ghost',skeleton:'Skeleton',demon:'Demon',boss:'Demon King'}[type]||type);
+const tierLabel=label=>L(label,{'破格':'Broken','S 級':'S Tier','A 級':'A Tier','B 級':'B Tier','C 級':'C Tier','D 級':'D Tier','情境':'Situational'}[label]||label);
+const skillName=u=>isEN()&&SKILL_EN[u.id]?SKILL_EN[u.id][0]:u.name;
+const skillDesc=u=>isEN()&&SKILL_EN[u.id]?SKILL_EN[u.id][1]:u.desc;
+function setText(id,zh,en){const el=$(id);if(el)el.textContent=L(zh,en);}
+function setHTML(id,zh,en){const el=$(id);if(el)el.innerHTML=L(zh,en);}
+function applyLanguage(){
+  document.documentElement.lang=isEN()?'en':'zh-Hant';
+  document.title=L('稻草人彈弓傳奇','Scarecrow Slingshot Legend');
+  const lb=$('langBtn');if(lb){lb.textContent=isEN()?'中文':'EN';lb.setAttribute('aria-label',isEN()?'切換成中文':'Switch to English');}
+  setText('resSeedsLabel','葵花籽','Seeds');
+  setText('resChapterLabel','闖關進度','Progress');
+  setText('resGemsLabel','月光碎片','Moon Shards');
+  setText('shopTitle','🛒 農場商城','🛒 Farm Shop');setText('weaponTitle','🎯 彈弓武器','🎯 Slingshots');
+  setText('shopSeedsLabel','葵花籽','Seeds');setText('shopGemsLabel','月光碎片','Moon Shards');setText('shopScrollsLabel','強化卷軸','Scrolls');setText('wSeedsLabel','葵花籽','Seeds');setText('wGemsLabel','月光碎片','Moon Shards');setText('wScrollsLabel','強化卷軸','Scrolls');setText('navShopLabel','商城','Shop');setText('navWeaponLabel','武器','Weapons');
+  setText('prototypeTag','原創原型 · 未上架','ORIGINAL PROTOTYPE');
+  setText('gameTitle','稻草人彈弓傳奇','Scarecrow Slingshot Legend');
+  setHTML('homeIntro','血月之下，幽靈、骷髏、惡魔爬進農場。<br>移動中也能射，守住整章農田——活下去。','Under the blood moon, ghosts, skeletons and demons invade the farm.<br>Shoot while moving and survive every room.');
+  setText('chapterTitle','🗺️ 闖關章節','🗺️ Chapters');
+  setHTML('featBox',
+   '🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>101 技能</b>（破格/S 低機率）<br>🚪 清房<b>自動進下一房/章</b> · 第 25 房 Boss<br>🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位',
+   '🎯 <b>Shoot while moving</b> · stones lead moving enemies<br>🪨 <b>12 shots</b>, auto-reload · pick 1 of 3 from <b>101 skills</b><br>🚪 Rooms advance automatically · boss in room 25<br>🧱 Dodge walls, spikes, fire and poison pools');
+  setText('prototypeNote','程式手繪美術 · 商城規劃佔位 · 無真實內購','Code-drawn art · shop is a placeholder · no real IAP');
+  setText('dexTitle','🌾 技能圖鑑（101）','🌾 Skill Index (101)');
+  setText('dexIntro','弓箭傳說101技能機制 · 原創命名 · 強技能低機率 · 每局上限','101 original-named skills · rare power picks · per-run caps');
+  setText('navHomeLabel','守田','Farm');
+  setText('navChapterLabel','章節','Chapters');
+  setText('navDexLabel','技能','Skills');
+  setText('levelTitle','⭐ 升級！選一種技能','⭐ Level Up! Choose a Skill');
+  setText('rerollBtn','🎬 看廣告免費重抽（佔位）','🎬 Simulated Reroll (Placeholder)');
+  setText('levelAdNote','廣告佔位模擬，未接 AdMob，不會真的播放廣告','Simulated placeholder only — no real ad will play');
+  setHTML('adDesc','這裡未來接 AdMob 激勵廣告<br>目前只是倒數模擬，不會真的播廣告','This is a simulated countdown placeholder.<br>No real advertisement will play.');
+  setText('deadTitle','💀 稻草人倒下了…','💀 The Scarecrow Has Fallen…');
+  setText('reviveBtn','🎬 看廣告復活（佔位模擬）','🎬 Simulated Revive (Placeholder)');
+  setText('giveUpBtn','放棄，看結算','Give Up and See Results');
+  setText('deadAdNote','廣告佔位模擬，未接 AdMob','Simulated placeholder — no real ad');
+  setText('stRoomLabel','到達房間','Room Reached');
+  setText('stKillLabel','擊退怪物','Monsters Defeated');
+  setText('stLvLabel','最終等級','Final Level');
+  setText('stSeedLabel','收穫葵花籽 🌻','Sunflower Seeds 🌻');
+  setText('shareBtn','📸 下載／分享成績單','📸 Download / Share Report');
+  setText('doubleBtn','🎬 看廣告結算翻倍（佔位）','🎬 Simulated Double Seeds (Placeholder)');
+  setText('againBtn','↻ 再守一次','↻ Play Again');
+  setText('endAdNote','廣告佔位模擬，未接 AdMob · 無內購','Simulated placeholder · no real ad · no in-app purchases');
+  const boss=G.enemies.find(e=>e.type==='boss');
+  if(boss)$('bossName').textContent='👹 '+chapterBoss(CHAPTERS[G.chapter-1]);
+  $('hint').textContent=G.player&&G.player.reloadT>0?L('🪨 換彈中… 移動躲避！','🪨 Reloading… keep moving!'):
+    G.gateOpen?L('🚪 自動進下一房…','🚪 Moving to the next room…'):
+    L('🎯 邊移動邊射擊 — 拖曳走位躲避','🎯 Drag to move — you shoot while moving');
+  updateHud._hint=$('hint').textContent;
+  renderChapterSelect();renderDex();renderShop();renderWeapons();updateHud();
+  if(currentCards.length&&$('levelPanel').classList.contains('show'))renderLevelCards();
+  if($('deadPanel').classList.contains('show'))updateDeadInfo();
+  if($('endPanel').classList.contains('show')){updateEndText();fillEnd();}
+}
+
 // ---------- 遊戲狀態 ----------
 const G={
   state:'home', // home playing levelup ad dead end
@@ -237,33 +397,125 @@ const CHAPTERS=[
  {name:'枯骨荒原',boss:'骷髏魔王',rooms:25,hpMul:1.7,spdMul:1.08,seedMul:1.6},
  {name:'惡魔巢穴',boss:'地獄魔君',rooms:25,hpMul:2.6,spdMul:1.16,seedMul:2.4}];
 const SAVE_KEY='scarecrow-save-v1';
-let SAVE={unlockedChapter:1,progress:{1:1},cleared:[],totalSeeds:0,runs:0};
-try{const raw=localStorage.getItem(SAVE_KEY);if(raw)SAVE={...SAVE,...JSON.parse(raw)};}catch(e){}
+let SAVE={unlockedChapter:1,progress:{1:1},cleared:[],totalSeeds:0,runs:0,gems:120,scrolls:3,pity:0,lastFreeChest:'',cosmetic:'',weapons:{twig:{copies:1,lv:1,tier:0}},equipped:'twig',best:{kills:0,room:0,seeds:0,accuracy:0}};
+try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);SAVE={...SAVE,...d,weapons:{...SAVE.weapons,...(d.weapons||{})}};}}catch(e){}
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SAVE));}catch(e){}}
 let selChapter=clamp(SAVE.unlockedChapter,1,3),selRoom=SAVE.progress[selChapter]||1;
 function renderChapterSelect(){
   const el=$('chapterSelect');if(!el)return;
   el.innerHTML='<div class="chRow">'+CHAPTERS.map((c,i)=>{
     const n=i+1,lock=n>SAVE.unlockedChapter,clear=SAVE.cleared.includes(n);
-    return `<button class="chBtn ${n===selChapter?'sel':''} ${lock?'lock':''}" data-ch="${n}">${lock?'🔒':'🗺️'} 第${n}章<br>${c.name}${clear?' ✅':''}</button>`;}).join('')+'</div>'
+    return `<button class="chBtn ${n===selChapter?'sel':''} ${lock?'lock':''}" data-ch="${n}">${lock?'🔒':'🗺️'} ${isEN()?'Chapter '+n:'第'+n+'章'}<br>${chapterName(c)}${clear?' ✅':''}</button>`;}).join('')+'</div>'
     +'<div id="roomRow">'+Array.from({length:CHAPTERS[selChapter-1].rooms},(_,i)=>{const r=i+1;
       const unlock=SAVE.progress[selChapter]||1,lock=r>unlock&&!SAVE.cleared.includes(selChapter);
       return `<button class="rmBtn ${r===selRoom?'sel':''} ${lock?'lock':''}" data-rm="${r}">${r===CHAPTERS[selChapter-1].rooms?'👹':r}</button>`;}).join('')+'</div>'
-    +`<div id="saveInfo">存檔：第${selChapter}章 ${CHAPTERS[selChapter-1].name} · 已解鎖到第 ${SAVE.progress[selChapter]||1} 房 · 累計葵花籽 🌻${SAVE.totalSeeds} · 出戰 ${SAVE.runs} 次</div>`;
+    +`<div id="saveInfo">${isEN()?`Ch.${selChapter} ${chapterName(CHAPTERS[selChapter-1])} · to room ${SAVE.progress[selChapter]||1} · 🌻${SAVE.totalSeeds} · 💎${SAVE.gems} · ${SAVE.runs} runs`:`第${selChapter}章 ${CHAPTERS[selChapter-1].name} · 解鎖至第 ${SAVE.progress[selChapter]||1} 房 · 🌻${SAVE.totalSeeds} · 💎${SAVE.gems} · 出戰 ${SAVE.runs} 次`}</div>`;
   const clearedRooms=SAVE.cleared.includes(selChapter)?25:Math.max(0,(SAVE.progress[selChapter]||1)-1);
   const cp=$('chProgress');if(cp)cp.style.width=Math.max(4,clearedRooms/25*100)+'%';
-  const ct=$('chProgressText');if(ct)ct.textContent='第'+selChapter+'章進度 '+clearedRooms+' / 25 房'+(SAVE.cleared.includes(selChapter)?' ✅ 已通關':'');
+  const ct=$('chProgressText');if(ct)ct.textContent=isEN()?`Chapter ${selChapter} progress ${clearedRooms} / 25 rooms`+(SAVE.cleared.includes(selChapter)?' ✅ Cleared':''):'第'+selChapter+'章進度 '+clearedRooms+' / 25 房'+(SAVE.cleared.includes(selChapter)?' ✅ 已通關':'');
   const rs=$('resSeeds');if(rs){rs.textContent=SAVE.totalSeeds;
     $('resChapter').textContent=selChapter+'-'+(SAVE.progress[selChapter]||1);
-    $('resRuns').textContent=SAVE.runs;}
+    $('resGems').textContent=SAVE.gems;}
   el.querySelectorAll('.chBtn').forEach(b=>b.onclick=()=>{const n=+b.dataset.ch;
     if(n>SAVE.unlockedChapter)return;selChapter=n;selRoom=SAVE.progress[n]||1;renderChapterSelect();});
   el.querySelectorAll('.rmBtn').forEach(b=>b.onclick=()=>{const r=+b.dataset.rm;
     const unlock=SAVE.progress[selChapter]||1;
     if(r>unlock&&!SAVE.cleared.includes(selChapter))return;selRoom=r;renderChapterSelect();});
-  $('startBtn').textContent=`▶ 第${selChapter}章 第${selRoom}房 開始`;
+  $('startBtn').textContent=isEN()?`▶ Start Chapter ${selChapter} · Room ${selRoom}`:`▶ 第${selChapter}章 第${selRoom}房 開始`;
 }
-function newPlayer(){return{x:W/2,y:H-145,r:15,hp:100,maxHp:100,lv:1,xp:0,xpNeed:5,
+// ---------- 武器系統（原創命名；稀有度/升級/合成比照弓箭傳說結構） ----------
+const RARITY=[{zh:'普通',en:'Common',color:'#cbb9a3'},{zh:'精良',en:'Great',color:'#5ee06b'},{zh:'稀有',en:'Rare',color:'#7ab8ff'},{zh:'史詩',en:'Epic',color:'#c9a7ff'},{zh:'傳說',en:'Legendary',color:'#ffd94d'}];
+const WEAPONS=[
+ {id:'twig',ico:'🪵',zh:'木枝彈弓',en:'Twig Slingshot',rarity:0,dmg:0,rate:0,hp:0,crit:0,boss:0,descZh:'農場撿的木枝，均衡好上手',descEn:'A sturdy farm twig. Balanced and simple.'},
+ {id:'wire',ico:'🪢',zh:'鐵絲彈弓',en:'Wire Slingshot',rarity:1,dmg:3,rate:.08,hp:0,crit:.03,boss:0,descZh:'鐵絲纏緊，拉力更穩',descEn:'Tight wire wrap for a steadier pull.'},
+ {id:'pumpkin',ico:'🎃',zh:'南瓜藤彈弓',en:'Pumpkin Vine Slingshot',rarity:2,dmg:6,rate:.05,hp:15,crit:.05,boss:0,descZh:'藤蔓韌性十足，還能壯膽',descEn:'Tough pumpkin vine that boosts courage.'},
+ {id:'bloodmoon',ico:'🌕',zh:'血月彈弓',en:'Blood Moon Slingshot',rarity:3,dmg:10,rate:.12,hp:10,crit:.10,boss:.10,descZh:'血月之夜淬鍊，石子帶紅光',descEn:'Forged under the blood moon.'},
+ {id:'demonhorn',ico:'😈',zh:'惡魔角彈弓',en:'Demon Horn Slingshot',rarity:3,dmg:14,rate:.05,hp:0,crit:.08,boss:.25,descZh:'專打魔王，惡魔看了都怕',descEn:'Made to hunt demon kings.'},
+ {id:'wheat',ico:'🌾',zh:'金穗彈弓',en:'Golden Wheat Slingshot',rarity:4,dmg:20,rate:.18,hp:25,crit:.15,boss:.15,descZh:'豐收之力，傳說中的守田神器',descEn:'The legendary harvest guardian.'}];
+const weaponById=id=>WEAPONS.find(w=>w.id===id)||WEAPONS[0];
+const weaponName=w=>L(w.zh,w.en);
+function weaponState(id){if(!SAVE.weapons[id])SAVE.weapons[id]={copies:0,lv:1,tier:0};return SAVE.weapons[id];}
+function weaponStats(w){const st=weaponState(w.id),mul=(1+st.tier*.35)*(1+(st.lv-1)*.08);
+  return{dmg:Math.round(w.dmg*mul),rate:+(w.rate*(1+st.tier*.2)).toFixed(2),hp:Math.round(w.hp*mul),crit:+(w.crit*(1+st.tier*.25)).toFixed(3),boss:+(w.boss*(1+st.tier*.25)).toFixed(3)};}
+function equippedStats(){return weaponStats(weaponById(SAVE.equipped));}
+let selWeapon=SAVE.equipped||'twig';
+function walletSync(){['shopSeeds','wSeeds'].forEach(id=>{if($(id))$(id).textContent=SAVE.totalSeeds;});
+  ['shopGems','wGems'].forEach(id=>{if($(id))$(id).textContent=SAVE.gems;});
+  ['shopScrolls','wScrolls'].forEach(id=>{if($(id))$(id).textContent=SAVE.scrolls;});
+  const rg=$('resGems');if(rg)rg.textContent=SAVE.gems;const rs=$('resSeeds');if(rs)rs.textContent=SAVE.totalSeeds;}
+function shopSay(msg){const a=$('shopMsg'),b=$('weaponMsg');if(a)a.textContent=msg;if(b)b.textContent=msg;}
+function grantWeapon(id){const st=weaponState(id);st.copies++;return st;}
+function openChest(kind){
+  let pool,roll=Math.random();
+  if(kind==='blood'){SAVE.pity++;const epic=SAVE.pity>=10;
+    pool=epic?WEAPONS.filter(w=>w.rarity>=3):WEAPONS.filter(w=>roll<.45?w.rarity===1:roll<.8?w.rarity===2:w.rarity>=3);
+    if(pool.some(w=>w.rarity>=3))SAVE.pity=0;
+  }else pool=WEAPONS.filter(w=>roll<.6?w.rarity<=1:w.rarity===2);
+  const w=pool[Math.floor(Math.random()*pool.length)];grantWeapon(w.id);
+  const scrolls=kind==='blood'?3:1;SAVE.scrolls+=scrolls;saveGame();walletSync();renderShop();renderWeapons();
+  shopSay(L(`🎁 開到 ${w.ico} ${w.zh}（${RARITY[w.rarity].zh}）＋📜${scrolls}`,`🎁 Got ${w.ico} ${w.en} (${RARITY[w.rarity].en}) + 📜${scrolls}`));
+  return w;}
+function buyShop(id){
+  const today=new Date().toISOString().slice(0,10);
+  if(id==='free'){if(SAVE.lastFreeChest===today)return shopSay(L('今天已領，明天再來','Already claimed today'));
+    SAVE.lastFreeChest=today;SAVE.totalSeeds+=200;SAVE.gems+=20;saveGame();walletSync();renderShop();
+    return shopSay(L('🎁 每日免費寶箱：🌻200 ＋ 💎20','🎁 Daily chest: 🌻200 + 💎20'));}
+  if(id==='wood'){if(SAVE.totalSeeds<300)return shopSay(L('🌻 葵花籽不足（需 300）','Not enough seeds (300)'));
+    SAVE.totalSeeds-=300;return openChest('wood');}
+  if(id==='blood'){if(SAVE.gems<60)return shopSay(L('💎 月光碎片不足（需 60）','Not enough shards (60)'));
+    SAVE.gems-=60;return openChest('blood');}
+  if(id==='seeds'){if(SAVE.gems<30)return shopSay(L('💎 月光碎片不足（需 30）','Not enough shards (30)'));
+    SAVE.gems-=30;SAVE.totalSeeds+=5000;saveGame();walletSync();renderShop();return shopSay(L('🌻 +5,000 葵花籽','🌻 +5,000 seeds'));}
+  if(id==='scroll'){if(SAVE.totalSeeds<150)return shopSay(L('🌻 葵花籽不足（需 150）','Not enough seeds (150)'));
+    SAVE.totalSeeds-=150;SAVE.scrolls+=5;saveGame();walletSync();renderShop();return shopSay(L('📜 +5 強化卷軸','📜 +5 scrolls'));}
+  if(id==='hat'){if(SAVE.cosmetic==='bloodhat')return shopSay(L('已擁有血月草帽','Already owned'));
+    if(SAVE.totalSeeds<900)return shopSay(L('🌻 葵花籽不足（需 900）','Not enough seeds (900)'));
+    SAVE.totalSeeds-=900;SAVE.cosmetic='bloodhat';saveGame();walletSync();renderShop();return shopSay(L('🎩 血月草帽已裝備（戰鬥中帽帶變紅）','🎩 Blood-moon hat equipped'));}
+}
+function renderShop(){
+  const el=$('shopScroll');if(!el)return;walletSync();
+  const today=new Date().toISOString().slice(0,10),freeDone=SAVE.lastFreeChest===today;
+  const card=(id,ico,name,desc,price,cls='',dis=false)=>`<div class="shopCard"><div class="big">${ico}</div><b>${name}</b><span>${desc}</span><button class="buyBtn ${cls}" data-buy="${id}" ${dis?'disabled':''}>${price}</button></div>`;
+  el.innerHTML=
+   `<div class="zoneTitle">${L('🎁 寶箱','🎁 Chests')}</div><div class="shopGrid">`
+   +card('free','🧺',L('每日免費寶箱','Daily Free Chest'),L('每天一次：🌻200＋💎20','Once a day: 🌻200 + 💎20'),freeDone?L('今日已領','Claimed'):L('免費領取','Claim Free'),'gold',freeDone)
+   +card('wood','📦',L('田野木箱','Field Crate'),L('隨機武器（普通～稀有）＋📜1','Random weapon (Common–Rare) + 📜1'),'🌻 300')
+   +card('blood','🩸',L('血月寶箱','Blood Moon Chest'),L(`隨機武器＋📜3 · 保底 ${SAVE.pity}/10 必出史詩+`,`Random weapon + 📜3 · pity ${SAVE.pity}/10 Epic+`),'💎 60')
+   +card('scroll','📜',L('強化卷軸包','Scroll Pack'),L('武器升級材料 ×5','Weapon upgrade material ×5'),'🌻 150')
+   +`</div><div class="odds">${L('血月寶箱機率：精良45%／稀有35%／史詩+20%，10抽保底史詩+。開到重複武器變成合成材料。','Blood Moon odds: Great 45% / Rare 35% / Epic+ 20%, Epic+ guaranteed within 10. Duplicates become fusion material.')}</div>`
+   +`<div class="zoneTitle">${L('💎 貨幣','💎 Currency')}</div><div class="shopGrid">`
+   +card('seeds','🌻',L('葵花籽包','Seed Pack'),L('🌻 +5,000，升級武器用','🌻 +5,000 for weapon upgrades'),'💎 30')
+   +card('gems','💎',L('月光碎片包','Moon Shard Pack'),L('💎 +500（規劃佔位，未接內購）','💎 +500 (placeholder, no IAP yet)'),L('NT$150 佔位','NT$150 placeholder'),'ghost',true)
+   +`</div><div class="zoneTitle">${L('🎩 外觀 / 去廣告','🎩 Cosmetics / No Ads')}</div><div class="shopGrid">`
+   +card('hat','🎩',L('血月草帽','Blood-Moon Hat'),L('戰鬥中帽帶變血紅，純外觀','Red hat band in battle, cosmetic only'),SAVE.cosmetic==='bloodhat'?L('已裝備','Equipped'):'🌻 900','',SAVE.cosmetic==='bloodhat')
+   +card('noads','🚫',L('永久去廣告','Remove Ads'),L('規劃佔位，未接內購，不會扣款','Placeholder only — no purchase, no charge'),L('NT$150 佔位','NT$150 placeholder'),'ghost',true)
+   +`</div><div class="odds">${L('廣告規劃：激勵廣告（重抽/復活/結算翻倍/每日寶箱）為佔位模擬，未接 AdMob；去廣告與碎片包未接商店內購。','Ad plan: rewarded spots (reroll/revive/double/daily chest) are simulated placeholders; no AdMob or store IAP connected yet.')}</div>`;
+  el.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buyShop(b.dataset.buy));
+}
+function renderWeapons(){
+  const el=$('weaponScroll');if(!el)return;walletSync();
+  const w=weaponById(selWeapon),st=weaponState(w.id),s=weaponStats(w),owned=st.copies>0;
+  const upCost=100*st.lv,canUp=owned&&SAVE.totalSeeds>=upCost&&SAVE.scrolls>=1;
+  const canFuse=owned&&st.copies>=3&&st.tier<4;
+  el.innerHTML=`<div class="equipHero" style="border-color:${RARITY[Math.min(4,w.rarity+st.tier)].color}"><div class="big">${w.ico}</div><b>${weaponName(w)} ${st.tier?'+'+st.tier:''}</b>
+    <span style="color:${RARITY[Math.min(4,w.rarity+st.tier)].color};font-weight:900">${L(RARITY[Math.min(4,w.rarity+st.tier)].zh,RARITY[Math.min(4,w.rarity+st.tier)].en)} · Lv.${st.lv} · ${L('持有','Owned')} ×${st.copies}${SAVE.equipped===w.id?L(' · ✅ 裝備中',' · ✅ Equipped'):''}</span>
+    <span>${L(w.descZh,w.descEn)}<br>${L('傷害','DMG')} +${s.dmg} · ${L('射速','Rate')} +${Math.round(s.rate*100)}% · ${L('生命','HP')} +${s.hp} · ${L('暴擊','Crit')} ${Math.round(s.crit*100)}% · Boss +${Math.round(s.boss*100)}%</span></div>
+    <div class="wActions">
+      <button class="buyBtn" id="wEquip" ${!owned||SAVE.equipped===w.id?'disabled':''}>${owned?L('裝備','Equip'):L('未擁有（商城開箱）','Locked (open chests)')}</button>
+      <button class="buyBtn gold" id="wUpgrade" ${canUp?'':'disabled'}>${L('升級','Upgrade')} 🌻${upCost}＋📜1</button>
+      <button class="buyBtn" id="wFuse" ${canFuse?'':'disabled'}>${L('合成','Fuse')} ×3→+${st.tier+1}</button></div>
+    <div class="zoneTitle">${L('🎯 武器庫（點選查看）','🎯 Arsenal (tap to view)')}</div>
+    <div class="wGrid">${WEAPONS.map(x=>{const xs=weaponState(x.id),r=RARITY[Math.min(4,x.rarity+xs.tier)];
+      return `<button class="wCard ${x.id===selWeapon?'sel':''} ${xs.copies?'':'lock'}" data-weapon="${x.id}" style="border-color:${r.color}"><div class="big">${x.ico}</div><b>${weaponName(x)}${xs.tier?' +'+xs.tier:''}</b><span style="color:${r.color};font-weight:900">${L(r.zh,r.en)} Lv.${xs.lv}</span><span>${xs.copies?L('持有 ×','Owned ×')+xs.copies:L('未擁有','Locked')}${SAVE.equipped===x.id?' ✅':''}</span></button>`;}).join('')}</div>
+    <div class="odds">${L('升級：耗葵花籽＋卷軸，每級屬性+8%。合成：同武器3把升一階（屬性+35%），最高+4。裝備效果開局直接生效。','Upgrade: seeds + scroll, +8% stats/level. Fuse 3 copies for +1 tier (+35%), max +4. Equipped stats apply at run start.')}</div>`;
+  el.querySelectorAll('[data-weapon]').forEach(b=>b.onclick=()=>{selWeapon=b.dataset.weapon;renderWeapons();});
+  const eq=$('wEquip');if(eq)eq.onclick=()=>{SAVE.equipped=w.id;saveGame();renderWeapons();shopSay(L(`✅ 已裝備 ${w.zh}`,'✅ Equipped '+w.en));};
+  const up=$('wUpgrade');if(up)up.onclick=()=>{if(SAVE.totalSeeds<upCost||SAVE.scrolls<1)return;
+    SAVE.totalSeeds-=upCost;SAVE.scrolls--;st.lv++;saveGame();renderWeapons();shopSay(L(`⬆️ ${w.zh} 升到 Lv.${st.lv}`,'⬆️ '+w.en+' Lv.'+st.lv));};
+  const fu=$('wFuse');if(fu)fu.onclick=()=>{if(st.copies<3||st.tier>=4)return;
+    st.copies-=2;st.tier++;saveGame();renderWeapons();shopSay(L(`✨ 合成成功 ${w.zh} +${st.tier}`,'✨ Fused '+w.en+' +'+st.tier));};
+}
+function newPlayer(){const p={x:W/2,y:H-145,r:15,hp:100,maxHp:100,lv:1,xp:0,xpNeed:5,
   speed:228,dmg:14,fireRate:1.6, // 每秒發數
   moving:false,face:1,fireCd:0,invuln:0,slingAnim:0,ammo:12,maxAmmo:12,reloadT:0,
   upgrades:{}, // id -> 層數
@@ -285,7 +537,8 @@ function newPlayer(){return{x:W/2,y:H-145,r:15,hp:100,maxHp:100,lv:1,xp:0,xpNeed
   charged:0,chargedCount:0,bladepotion:0,luckycracker:0,waterwalker:0,wounded:0,woundedStacks:0,
   energybeam:0,beamCd:4,giantarrow:0,fierypath:0,trailCd:0,weaponenchant:0,
   energyring:0,ringCd:5,swiftarrow:0,sacred:0,sacredCd:10,
-  frenzyT:0,bladeT:0,potionCd:8,spriteShot:0,orbHitCd:{}};}
+  frenzyT:0,bladeT:0,potionCd:8,spriteShot:0,orbHitCd:{}};
+  const ws=equippedStats();p.dmg+=ws.dmg;p.fireRate*=1+ws.rate;p.maxHp+=ws.hp;p.hp=p.maxHp;p.crit=ws.crit;p.bossDmg+=ws.boss;p.weaponId=SAVE.equipped;return p;}
 G.player=newPlayer();
 
 // ---------- 升級池：弓箭傳說101技能機制（原有自創技能已取消，全部原創命名） ----------
@@ -400,6 +653,111 @@ const UPGRADES=[
  {id:'swiftarrow',ico:'💨',name:'疾風飛石',desc:'彈速 +40%、射速 +10%',apply:p=>{p.swiftarrow++;p.fireRate*=1.1;}},
 ];
 
+
+// 101 技能英文名稱與說明（原創命名對照）
+const SKILL_EN={
+superblaze:['Molten Blaze Heart','Every hit burns: +12 damage/sec and +1s duration (stacks)'],
+standstrong:['Rooted Stance','+50% damage while standing still (stacks)'],
+tracking:['Eagle-Eye Tracking','Sub-skill: stones curve to track enemies (base shots do not)'],
+sacred:['Dawn Ward','Gain 1.5s invincibility every 12s'],
+powertrio:['Triple Volley','Fire 1 extra forward stone — three at once'],
+multishot:['Repeating Slingshot','Fire 1 extra stone that seeks a different enemy'],
+bossdmg:['Boss Bane','+40% damage to bosses'],
+corrosive:['Corrosive Mudfield','Mud within 130px deals 8 damage/sec (stacks)'],
+vampcircle:['Vampire Orbit','Orbiting bats damage enemies and heal you'],
+revive:['Dawn Revival','Revive once this run at 60% HP'],
+longrange:['Long-Range Sniper','Damage rises with distance; +40% beyond 300px (stacks)'],
+invincpotion:['Starlight Potion','Potions drop periodically; pickup grants 2s invincibility'],
+frenzypotion:['Frenzy Potion','Potions drop periodically; pickup grants +80% fire rate for 5s'],
+giant:['Giant Scarecrow','Grow larger: +30% damage, +20 max HP, -8% speed'],
+windblessing:['Wind Blessing','+10% move speed, +5% dodge'],
+demonmeteor:['Demon Meteor','Meteors deal +80% to demons/bosses (grants Meteor if needed)'],
+pursuit:['Pursuit Sword','Flying swords track enemies (grants Flying Sword if needed)'],
+demonslayer:['Demon Slayer','+35% damage to demons and bosses (stacks)'],
+soulswiftness:['Soul of Swiftness','Draw faster: +20% fire rate'],
+front:['Forward Volley','Ballistic: fire 1 extra stone forward'],
+perilous:['Desperate Frenzy','Below 35% HP: +60% damage and +30% fire rate'],
+spriteking:['Sprite King','Sprite damage doubles (grants a sprite if needed)'],
+angelicshelter:['Angel Veil','A shield blocks 1 hit and recharges in 12s'],
+circleboost:['Orbit Boost','All orbiting rings: +50% damage and +10 radius'],
+atkincrease:['Hardened Stone','+20% base damage'],
+blaze:['Blazing Stone','Hits burn enemies for 3s'],
+lightwing:['Lightwing Stone','Each shot adds a fast piercing light stone (80% damage)'],
+warriorsoul:['Warrior Soul','+20% damage; brief invincibility after a kill'],
+warriorbreath:['Warrior Breath','Every 6s, a shockwave damages and knocks back nearby enemies'],
+supermeteor:['Super Meteor','Each meteor shower drops 1 extra meteor (grants Meteor if needed)'],
+soulstrength:['Soul of Strength','+30% damage, -5% move speed'],
+heartvitality:['Heart of Vitality','+40 max HP and heal 40'],
+shortrange:['Close-Range Brawl','+20% damage and +60% fire rate, but shorter range'],
+luckyheart:['Lucky Heart','Kills have a 12% chance to drop a heart that heals 15'],
+meteorpursuit:['Meteor Pursuit','Meteors target the toughest enemy, then strike again at 60%'],
+beamcircle:['Beam Orbit','A rotating beam continuously damages enemies'],
+chainmeteor:['Chain Meteor','Meteor hits chain to 2 nearby enemies at 50% damage'],
+assault:['Assault Sword','Each shot has a 30% chance to summon a sword (75% damage; chance stacks)'],
+superfreeze:['Deep Freeze','Hits have a 25% chance to freeze for 1s and slow'],
+ricochet:['Ricochet Stone','Ballistic: hits bounce to 1 nearby enemy at 70% damage'],
+lasersprite:['Laser Sprite','Your sprite fires an instant laser every 1.6s (grants a sprite if needed)'],
+beamstrike:['Swordlight Strike','Every 3s, launch a piercing swordlight at the nearest enemy'],
+underworld:['Underworld Warrior','Summon a skeleton warrior that shoots enemies'],
+venom:['Venom Stone','Elemental: hits poison for 4s (stacks)'],
+superbolt:['Super Lightning','Chain lightning jumps to +2 enemies and hits harder (grants Chain Lightning if needed)'],
+supervenom:['Super Venom','Poisoned enemies spread toxic fog on death'],
+flamesprite:['Flame Sprite','+1 sprite; sprite shots burn'],
+venomsprite:['Venom Sprite','+1 sprite; sprite shots poison'],
+abundant:['Potion Harvest','Potions drop more often; drop 1 random potion now'],
+fountain:['Fountain of Life','Heal 1 HP every second'],
+circleweb:['Web Orbit','An orbiting web heavily slows enemies it touches'],
+icecircle:['Frost Orbit','Orbiting ice orbs damage and slow enemies'],
+firecircle:['Flame Orbit','+1 orbiting fireball around you'],
+poisoncircle:['Venom Orbit','Orbiting venom orbs damage and poison enemies'],
+boltcircle:['Lightning Orbit','Orbiting lightning orbs damage and shock nearby enemies'],
+supercircle:['Super Orbit','Orbits spin faster, hit harder, and gain 1 fireball'],
+bolt:['Chain Lightning','Elemental: hits arc to 2 nearby enemies at 50% damage'],
+freeze:['Frost Stone','Elemental: hits slow enemies by 35% for 2s'],
+warriorheart:["Warrior's Heart",'+30 max HP; +40% damage at low HP'],
+strengthblood:['Bloodthirst','Heal 2 HP whenever you defeat an enemy'],
+demonrecovery:['Demon Recovery','Defeating demons heals 12; bosses heal 60'],
+twinstrike:['Twin Swords','Flying swords launch +1 blade (grants Flying Sword if needed)'],
+instantstrike:['Instant Sword','Flying sword cooldown -35% (grants Flying Sword if needed)'],
+blitzstrike:['Blitz Sword','Flying swords are faster, stronger and shock nearby enemies'],
+cloudfooted:['Cloudstep Scarecrow','+12% move speed, +8% dodge'],
+spritefrenzy:['Sprite Frenzy','Sprite fire rate +40% (grants a sprite if needed)'],
+lightningsprite:['Lightning Sprite','+1 sprite; sprite shots chain lightning'],
+icespikesprite:['Ice Spike Sprite','+1 sprite; sprite shots pierce and slow'],
+fairywind:['Wind Sprite','+1 sprite and +8% move speed'],
+luckybandaid:['Lucky Bandage','Heal 25 now; kills have an 8% chance to drop a heart'],
+breathwind:['Gale Breath','Every 7s, wind knocks back nearby enemies (no damage)'],
+restorehp:['Healing Fruit','Heal 40 HP now'],
+slowfield:['Slowing Field','Nearby enemies move 30% slower'],
+wallpierce:['Wall-Piercing Stone','Stones hitting side fences emerge on the other side with longer range'],
+magicstrike:['Magic Sword Aid','Every 2.5s, a flying sword attacks the nearest enemy'],
+strikboost:['Sword Boost','Flying sword damage +40% (grants Flying Sword if needed)'],
+perilousrecovery:['Desperate Recovery','At low HP, defeating enemies heals 4'],
+toxicmeteorpotion:['Venom Meteor Potion','Pickup summons a venom meteor shower'],
+riposte:['Riposte Sword','When hurt, a flying sword counterattacks the nearest enemy'],
+blazemeteorpotion:['Flame Meteor Potion','Pickup summons a burning meteor shower'],
+boltmeteorpotion:['Lightning Meteor Potion','Pickup summons a chain-lightning meteor shower'],
+spriteboost:['Sprite Companion','A sprite follows you and shoots every 1.2s at 50% damage'],
+fairybreath:['Sprite Breath','Every 6s, your sprite heals you for 6 (grants a sprite if needed)'],
+frostmeteorpotion:['Frost Meteor Potion','Pickup summons a freezing meteor shower'],
+pierce:['Piercing Stone','Ballistic: stones pierce through +1 enemy'],
+bombsprite:['Bomb Sprite','+1 sprite; sprite shots explode'],
+charged:['Charged Stone','Every 5th shot is a huge charged stone dealing 2.5x damage'],
+bladepotion:['Blade Potion','Potions drop periodically; pickup grants +50% damage for 6s'],
+luckycracker:['Lucky Firecracker','Kills have a 15% chance to burst for +5 seeds and area damage'],
+split:['Split Stone','Sub-skill: hits split into 2 stones at nearby enemies (50% damage; +1 per stack)'],
+waterwalker:['Water Walker','+15% move speed, +6% dodge, smoother movement'],
+bounce:['Fence Bounce','Ballistic: stones bounce off side fences +1 time'],
+rear:['Rear Stone','Ballistic: also shoot backward at 70% damage'],
+wounded:['Wounded Warrior','Each hit taken grants +8% damage, up to 5 stacks'],
+energybeam:['Energy Beam','Every 4s, fire a beam through enemies in a line'],
+giantarrow:['Giant Stone','Projectile size +80%, knockback +200%, damage +20%, fire rate -15%'],
+diag:['Diagonal Stones','Ballistic: fire 1 stone diagonally to each side at 60% damage'],
+fierypath:['Fiery Trail','Moving leaves flames that burn enemies'],
+weaponenchant:['Weapon Enchant','Each shot randomly gains burn, poison, lightning or frost'],
+energyring:['Energy Ring','Every 5s, an energy ring damages nearby enemies'],
+swiftarrow:['Gale Stone','Projectile speed +40%, fire rate +10%']};
+
 // ---------- 敵人定義（定位/血/速不同） ----------
 const ETYPES={
   ghost:   {hp:30, speed:62, r:13,dmg:9, xp:1,seed:2,label:'幽靈'},   // 飄移穿梭衝刺
@@ -455,8 +813,8 @@ function spawnRoom(room){
       dmg:b.dmg,xp:b.xp,seed:Math.round(b.seed*ch.seedMul),t:rand(0,9),state:'chase',stateT:0,vx:0,vy:0,
       burn:0,burnDps:0,shootCd:rand(1.2,2.4),flash:0,seedPhase:rand(0,6),spawnT:0,hitT:0});};
   if(room===G.maxRoom){
-    add('boss',W/2,205);
-    banner('👹 '+ch.boss+' 來了！');$('bossName').textContent='👹 '+ch.boss;
+    add('boss',W/2,262);
+    banner('👹 '+chapterBoss(ch)+L(' 來了！',' has arrived!'));$('bossName').textContent='👹 '+chapterBoss(ch);
   }else{
     const n=Math.min(3+room,14); // 敵數封頂14隻，後段靠血量/速度成長
     for(let i=0;i<n;i++){
@@ -466,14 +824,16 @@ function spawnRoom(room){
       if(room>=3&&roll>=0.34&&roll<0.58)type='demon';
       if(i===0&&room>=2)type='skeleton';
       if(i===1&&room>=3)type='demon';
-      let ex=rand(36,W-36),ey=rand(188,505);for(let k=0;k<8&&inWall(ex,ey,20);k++){ex=rand(36,W-36);ey=rand(188,505);}add(type,ex,ey);
+      let ex=rand(36,W-36),ey=rand(236,505);for(let k=0;k<8&&inWall(ex,ey,20);k++){ex=rand(36,W-36);ey=rand(236,505);}add(type,ex,ey);
     }
-    banner('🗺️ 第'+G.chapter+'章 '+ch.name+' · 第 '+room+' 房');
+    banner(isEN()?`🗺️ Ch.${G.chapter} ${chapterName(ch)} · Room ${room}`:'🗺️ 第'+G.chapter+'章 '+ch.name+' · 第'+room+'房');
   }
   updateHud();
 }
-function banner(t){const b=$('roomBanner');b.textContent=t;b.style.opacity=1;b.style.transform='scale(1)';
-  clearTimeout(banner._t);banner._t=setTimeout(()=>{b.style.opacity=0;b.style.transform='scale(.85)';},1400);}
+function banner(t){const b=$('roomBanner');b.textContent=t;
+  b.style.fontSize=t.length>30?'14px':t.length>24?'15.5px':'17px'; // 長英文標題縮字保單行不截斷
+  b.style.opacity=1;b.style.transform='translateX(-50%) scale(1)';
+  clearTimeout(banner._t);banner._t=setTimeout(()=>{b.style.opacity=0;b.style.transform='translateX(-50%) scale(.92)';},1300);}
 
 // ---------- 輸入：一指拖曳（虛擬搖桿） ----------
 let joy=null;
@@ -506,15 +866,15 @@ function meteorStrike(tx,ty,mul,element){
 }
 function collectPickup(pk){
   const p=G.player;
-  if(pk.kind==='invinc'){p.invuln=Math.max(p.invuln,2);addText(p.x,p.y-82,'✨無敵2秒','#ffe9b0');}
-  else if(pk.kind==='frenzy'){p.frenzyT=5;addText(p.x,p.y-82,'🍶狂暴射速!','#ffb37a');}
-  else if(pk.kind==='blade'){p.bladeT=6;addText(p.x,p.y-82,'🗡️傷害+50%','#dfe8ff');}
+  if(pk.kind==='invinc'){p.invuln=Math.max(p.invuln,2);addText(p.x,p.y-82,L('✨無敵2秒','✨Invincible 2s'),'#ffe9b0');}
+  else if(pk.kind==='frenzy'){p.frenzyT=5;addText(p.x,p.y-82,L('🍶狂暴射速!','🍶Frenzy!'),'#ffb37a');}
+  else if(pk.kind==='blade'){p.bladeT=6;addText(p.x,p.y-82,L('🗡️傷害+50%','🗡️Damage +50%'),'#dfe8ff');}
   else if(pk.kind==='heart'){p.hp=clamp(p.hp+15,0,p.maxHp);addText(p.x,p.y-82,'💖+15','#ff9db0');}
   else{const el=pk.kind.replace('meteor','');
     const targets=[...G.enemies].sort((a,b)=>b.hp-a.hp).slice(0,3);
     if(targets.length)for(const t of targets)meteorStrike(t.x,t.y,1.3,el);
     else meteorStrike(p.x,p.y-180,1.3,el);
-    addText(p.x,p.y-82,'☄️流星雨!','#ffb37a');}
+    addText(p.x,p.y-82,L('☄️流星雨!','☄️Meteor shower!'),'#ffb37a');}
   burst(pk.x,pk.y,'#ffe9b0',8);updateHud();
 }
 function spawnSword(fromX,fromY,mul,homing){
@@ -534,7 +894,7 @@ function nearestEnemy(from,exclude){
     const d=dist2(from.x,from.y,e.x,e.y);if(d<bd){bd=d;best=e;}}
   return best;
 }
-function ammoName(p){return p.blaze>0||p.superblaze>0?'🔥 火石':'🪨 石子';}
+function ammoName(p){return p.blaze>0||p.superblaze>0?L('🔥 火石','🔥 Fire Stone'):L('🪨 石子','🪨 Stone');}
 function fire(){
   const p=G.player;
   if(p.reloadT>0||p.ammo<=0)return; // 換彈中 / 沒彈藥不射
@@ -603,7 +963,7 @@ function explode(pr){
       let m=(e.type==='boss'?1+p.bossDmg:1);
       if(p.longrange>0){const dd=Math.hypot(e.x-p.x,e.y-p.y);if(dd>220)m*=1+p.longrange*0.4*Math.min(1.5,(dd-220)/160);}
       if(p.demonslayer>0&&(e.type==='demon'||e.type==='boss'))m*=1+0.35*p.demonslayer;
-      damageEnemy(e,pr.dmg*m);
+      const crit=Math.random()<(p.crit||0);damageEnemy(e,pr.dmg*m*(crit?1.8:1));if(crit)addText(e.x,e.y-e.r-26,L('💥暴擊','💥CRIT'),'#ffd94d');
       if(pr.knock&&e.hp>0&&e.type!=='boss'){const kd=Math.hypot(e.x-p.x,e.y-p.y)||1;
         e.x=clamp(e.x+(e.x-p.x)/kd*26*pr.knock,22,W-22);e.y=clamp(e.y+(e.y-p.y)/kd*18*pr.knock,126,H-42);}
       if(e.hp>0&&(p.blaze>0||p.superblaze>0||pr.element==='blaze'||pr.burnAdd)){
@@ -670,7 +1030,7 @@ function damageEnemy(e,dmg){
       spawnPickup(potionKinds[Math.floor(Math.random()*potionKinds.length)],e.x,e.y);
     burst(e.x,e.y,e.type==='boss'?'#ffd94d':'#8a6b3a',e.type==='boss'?46:16);
     for(let i=0;i<e.xp;i++)G.gems.push({x:e.x+rand(-16,16),y:e.y+rand(-10,10),vx:rand(-40,40),vy:rand(-60,0),t:0});
-    if(e.type==='boss'){G.shake=14;banner('🏆 Boss 擊敗！');
+    if(e.type==='boss'){G.shake=14;banner(L('🏆 Boss 擊敗！','🏆 Boss defeated!'));
       if(!SAVE.cleared.includes(G.chapter))SAVE.cleared.push(G.chapter);
       SAVE.progress[G.chapter]=G.maxRoom;
       if(G.chapter<3){SAVE.unlockedChapter=Math.max(SAVE.unlockedChapter,G.chapter+1);
@@ -681,8 +1041,8 @@ function damageEnemy(e,dmg){
 function hurtPlayer(dmg){
   const p=G.player;
   if(p.invuln>0||G.state!=='playing')return;
-  if(p.dodge>0&&Math.random()<p.dodge){addText(p.x,p.y-78,'💨閃避!','#bfe3ff');p.invuln=0.4;return;}
-  if(p.shieldNow>0){p.shieldNow--;p.shieldCd=12;p.invuln=0.7;addText(p.x,p.y-78,'🛡️護盾擋下!','#ffe9b0');burst(p.x,p.y-30,'#ffe9b0',8);return;}
+  if(p.dodge>0&&Math.random()<p.dodge){addText(p.x,p.y-78,L('💨閃避!','💨Dodged!'),'#bfe3ff');p.invuln=0.4;return;}
+  if(p.shieldNow>0){p.shieldNow--;p.shieldCd=12;p.invuln=0.7;addText(p.x,p.y-78,L('🛡️護盾擋下!','🛡️Shield blocked!'),'#ffe9b0');burst(p.x,p.y-30,'#ffe9b0',8);return;}
   p.hp-=dmg;p.invuln=0.7;G.shake=Math.max(G.shake,6);
   if(p.wounded>0)p.woundedStacks=Math.min(5,p.woundedStacks+1);
   if(p.riposte>0)for(let i=0;i<p.riposte;i++)spawnSword(p.x,p.y-34,1,p.pursuit>0);
@@ -709,6 +1069,7 @@ requestAnimationFrame(loop);
 
 function update(dt){
   G.time+=dt;
+  if(G.chicken){const c=G.chicken;c.scared=Math.max(0,c.scared-dt);c.x+=c.dir*(c.scared>0?150:38)*dt;c.y=614+Math.sin(G.time*.55)*9;if(c.x>350){c.x=350;c.dir=-1}if(c.x<40){c.x=40;c.dir=1}} // 地面慢速換行，不再空中漂浮
   const p=G.player;
   p.invuln=Math.max(0,p.invuln-dt);p.slingAnim=Math.max(0,p.slingAnim-dt*3.2);
 
@@ -726,17 +1087,17 @@ function update(dt){
     }
   }
   pushOutWalls(p,15); // 石牆擋路（每幀，含被擊退/傳送進牆）
-  const hint=p.reloadT>0?'🪨 換彈中… 移動躲避！':
-    G.gateOpen?'🚪 自動進下一房…':'🎯 邊移動邊射擊 — 拖曳走位躲避';
+  const hint=p.reloadT>0?L('🪨 換彈中… 移動躲避！','🪨 Reloading… keep moving!'):
+    G.gateOpen?L('🚪 自動進下一房…','🚪 Moving to the next room…'):L('🎯 邊移動邊射擊 — 拖曳走位躲避','🎯 Drag to move — you shoot while moving');
   if(hint!==update._hint){update._hint=hint;$('hint').textContent=hint;}
 
   // 陷阱效果：地刺週期扎、火焰燒、毒沼毒（走 hurtPlayer，無敵幀防秒融）
   for(const t of G.traps){t.t+=dt;t.cd=Math.max(0,t.cd-dt);
     const onPlayer=dist2(p.x,p.y,t.x,t.y)<t.r*t.r;
     if(onPlayer&&t.cd<=0){
-      if(t.kind==='spike'&&(t.t%1.6)<0.8){t.cd=0.8;hurtPlayer(8);addText(p.x,p.y-78,'🗡️地刺!','#ffb3a7');}
-      else if(t.kind==='flame'){t.cd=0.7;hurtPlayer(6);addText(p.x,p.y-78,'🔥火焰!','#ffb37a');}
-      else if(t.kind==='poison'){t.cd=0.9;hurtPlayer(4);addText(p.x,p.y-78,'☠️毒沼!','#7ee06b');}
+      if(t.kind==='spike'&&(t.t%1.6)<0.8){t.cd=0.8;hurtPlayer(8);addText(p.x,p.y-78,L('🗡️地刺!','🗡️Spikes!'),'#ffb3a7');}
+      else if(t.kind==='flame'){t.cd=0.7;hurtPlayer(6);addText(p.x,p.y-78,L('🔥火焰!','🔥Fire!'),'#ffb37a');}
+      else if(t.kind==='poison'){t.cd=0.9;hurtPlayer(4);addText(p.x,p.y-78,L('☠️毒沼!','☠️Poison!'),'#7ee06b');}
     }
     // 陷阱也傷敵人（火焰/毒沼/地刺）
     for(const e of G.enemies){if(e.dead)continue;
@@ -748,8 +1109,8 @@ function update(dt){
   }
   // 換彈：打完 12 發自動換彈 1.2 秒，期間不能射
   if(p.reloadT>0){p.reloadT-=dt;
-    if(p.reloadT<=0){p.ammo=p.maxAmmo;addText(p.x,p.y-82,'換彈完成','#ffb3a7');updateHud();}}
-  else if(p.ammo<=0){p.reloadT=1.2;addText(p.x,p.y-82,'換彈中…','#ff5040');updateHud();}
+    if(p.reloadT<=0){p.ammo=p.maxAmmo;addText(p.x,p.y-82,L('換彈完成','Reloaded'),'#ffb3a7');updateHud();}}
+  else if(p.ammo<=0){p.reloadT=1.2;addText(p.x,p.y-82,L('換彈中…','Reloading…'),'#ff5040');updateHud();}
   // 自動射擊（移動中也可以射）
   p.fireCd-=dt;
   const effRate=p.fireRate*(p.frenzyT>0?1.8:1)*((p.perilous>0&&p.hp<p.maxHp*0.35)?1.3:1);
@@ -758,11 +1119,11 @@ function update(dt){
 
   // 核心批被動：回復/護盾再生/旋轉球/飛劍/流星/精靈
   if(p.fountain>0)p.hp=clamp(p.hp+p.fountain*dt,0,p.maxHp);
-  if(p.angelicshelter>0&&p.shieldNow<p.angelicshelter){p.shieldCd-=dt;if(p.shieldCd<=0){p.shieldNow=p.angelicshelter;addText(p.x,p.y-78,'🛡️護盾再生','#ffe9b0');}}
+  if(p.angelicshelter>0&&p.shieldNow<p.angelicshelter){p.shieldCd-=dt;if(p.shieldCd<=0){p.shieldNow=p.angelicshelter;addText(p.x,p.y-78,L('🛡️護盾再生','🛡️Shield ready'),'#ffe9b0');}}
   // 第二批被動計時器
   p.frenzyT=Math.max(0,p.frenzyT-dt);p.bladeT=Math.max(0,p.bladeT-dt);
   if(p.sacred>0){p.sacredCd-=dt;if(p.sacredCd<=0){p.sacredCd=12;p.invuln=Math.max(p.invuln,1.5);
-    addText(p.x,p.y-82,'🕊️聖光無敵','#ffe9b0');}}
+    addText(p.x,p.y-82,L('🕊️聖光無敵','🕊️Holy ward'),'#ffe9b0');}}
   if(p.invincpotion>0||p.frenzypotion>0||p.bladepotion>0){p.potionCd-=dt;
     if(p.potionCd<=0){p.potionCd=p.abundant>0?6:11;
       const kinds=[p.invincpotion&&'invinc',p.frenzypotion&&'frenzy',p.bladepotion&&'blade'].filter(Boolean);
@@ -770,17 +1131,17 @@ function update(dt){
   if(p.corrosive>0)for(const e of[...G.enemies])
     if(!e.dead&&dist2(e.x,e.y,p.x,p.y)<135*135){e.hp-=8*p.corrosive*dt;if(e.hp<=0)damageEnemy(e,0);}
   if(p.warriorbreath>0){p.breathCd-=dt;
-    if(p.breathCd<=0){p.breathCd=6;burst(p.x,p.y-30,'#bfe3ff',16);addText(p.x,p.y-82,'🌬️戰士吐息','#bfe3ff');
+    if(p.breathCd<=0){p.breathCd=6;burst(p.x,p.y-30,'#bfe3ff',16);addText(p.x,p.y-82,L('🌬️戰士吐息','🌬️Warrior breath'),'#bfe3ff');
       for(const e of[...G.enemies])if(dist2(e.x,e.y,p.x,p.y)<150*150){
         damageEnemy(e,p.dmg*0.9*p.warriorbreath);
         if(e.hp>0&&e.type!=='boss'){const kd=Math.hypot(e.x-p.x,e.y-p.y)||1;
           e.x=clamp(e.x+(e.x-p.x)/kd*44,22,W-22);e.y=clamp(e.y+(e.y-p.y)/kd*32,126,H-42);}}}}
   if(p.energyring>0){p.ringCd-=dt;
-    if(p.ringCd<=0){p.ringCd=5;burst(p.x,p.y-24,'#c9a7ff',20);addText(p.x,p.y-82,'💫能量環','#c9a7ff');
+    if(p.ringCd<=0){p.ringCd=5;burst(p.x,p.y-24,'#c9a7ff',20);addText(p.x,p.y-82,L('💫能量環','💫Energy ring'),'#c9a7ff');
       for(const e of[...G.enemies])if(dist2(e.x,e.y,p.x,p.y)<165*165)damageEnemy(e,p.dmg*0.8*p.energyring);}}
   if(p.energybeam>0){p.beamCd-=dt;
     if(p.beamCd<=0&&G.enemies.length){p.beamCd=4;const t=nearestEnemy(p,null);
-      if(t){addText(p.x,p.y-82,'🔆能量光束','#ffe9b0');
+      if(t){addText(p.x,p.y-82,L('🔆能量光束','🔆Energy beam'),'#ffe9b0');
         for(const e of[...G.enemies]){ // 點到直線距離
           const vx=t.x-p.x,vy=t.y-(p.y-34),wx=e.x-p.x,wy=e.y-(p.y-34);
           const tt=clamp((wx*vx+wy*vy)/((vx*vx+vy*vy)||1),0,1.6);
@@ -835,13 +1196,13 @@ function update(dt){
     if(p.beamstrikeCd<=0&&G.enemies.length){p.beamstrikeCd=3;
       for(let i=0;i<p.beamstrike;i++)spawnSword(p.x,p.y-34,1.1*(1+0.4*p.strikboost),p.pursuit>0);}}
   if(p.breathwind>0){p.breathwindCd-=dt;
-    if(p.breathwindCd<=0){p.breathwindCd=7;burst(p.x,p.y-30,'#bfe3ff',14);addText(p.x,p.y-82,'🌬️疾風吐息','#bfe3ff');
+    if(p.breathwindCd<=0){p.breathwindCd=7;burst(p.x,p.y-30,'#bfe3ff',14);addText(p.x,p.y-82,L('🌬️疾風吐息','🌬️Gale breath'),'#bfe3ff');
       for(const e of[...G.enemies])if(e.type!=='boss'&&dist2(e.x,e.y,p.x,p.y)<150*150){
         const kd=Math.hypot(e.x-p.x,e.y-p.y)||1;
         e.x=clamp(e.x+(e.x-p.x)/kd*52*p.breathwind,22,W-22);e.y=clamp(e.y+(e.y-p.y)/kd*38*p.breathwind,126,H-42);}}}
   if(p.fairybreath>0){p.fairybreathCd-=dt;
     if(p.fairybreathCd<=0){p.fairybreathCd=6;p.hp=clamp(p.hp+6*p.fairybreath,0,p.maxHp);
-      addText(p.x,p.y-82,'🌸精靈吐息 +'+(6*p.fairybreath),'#ffb7d5');}}
+      addText(p.x,p.y-82,L('🌸精靈吐息 +','🌸Sprite heal +')+(6*p.fairybreath),'#ffb7d5');}}
   if(p.lasersprite>0){p.laserCd-=dt;
     if(p.laserCd<=0&&G.enemies.length){p.laserCd=1.6;const t=nearestEnemy(p,null);
       if(t){addText(t.x,t.y-30,'🔦','#ffe9b0');
@@ -887,6 +1248,7 @@ function update(dt){
       const vd=Math.hypot(pr.vx,pr.vy)||1;pr.vx=pr.vx/vd*pr.spd;pr.vy=pr.vy/vd*pr.spd;}
     pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;
     if(inWall(pr.x,pr.y,2)){pr.done=true;burst(pr.x,pr.y,'#9a9a9a',6);continue;} // 石牆擋彈
+    if(G.chicken&&dist2(G.chicken.x,G.chicken.y,pr.x,pr.y)<24*24){pr.done=true;G.stats.chickenHits++;G.chicken.scared=1.2;G.seeds=Math.max(0,G.seeds-10);addText(G.chicken.x,G.chicken.y-34,L('🐔 別打雞！-10🌻','🐔 Don\'t hit the chicken! -10'),'#ffd94d');burst(G.chicken.x,G.chicken.y,'#fff',10);continue;}
     // 線段-圓碰撞：上一幀到這一幀的路徑掃過怪物就命中
     for(const e of G.enemies){if(e.dead||(pr.hitSet&&pr.hitSet.has(e)))continue;
       const abx=pr.x-pr.px,aby=pr.y-pr.py;
@@ -952,7 +1314,7 @@ function update(dt){
         const n=e.hp<e.maxHp*0.5?14:10;
         for(let i=0;i<n;i++){const a=i/n*6.283+e.t;
           G.eprojs.push({x:e.x,y:e.y,vx:Math.cos(a)*125,vy:Math.sin(a)*125,r:8,dmg:12,color:'#ff3d2a'});}
-        addText(e.x,e.y-80,'地獄火放射！','#ff9a3d');}
+        addText(e.x,e.y-80,L('地獄火放射！','Hellfire barrage!'),'#ff9a3d');}
     }else{ // 保底：飄移直撲
       const wob=Math.sin(e.t*9+e.seedPhase)*0.5;
       e.vx=(dx/d-dy/d*wob)*e.speed;e.vy=(dy/d+dx/d*wob)*e.speed;
@@ -990,7 +1352,7 @@ function update(dt){
 
   // 房間清空 → 開門並自動進下一房（不用走到鐵門）；Boss房通關自動進下一章
   if(!G.enemies.length&&!G.gateOpen&&G.room<G.maxRoom){
-    G.gateOpen=true;G.autoNextT=1.0;banner('✅ 這塊田守住了！自動進下一房');
+    G.gateOpen=true;G.autoNextT=1.0;banner(L('✅ 這塊田守住了！自動進下一房','✅ Field cleared! Next room…'));
     const unlock=Math.min(G.maxRoom,G.room+1);
     if((SAVE.progress[G.chapter]||1)<unlock){SAVE.progress[G.chapter]=unlock;saveGame();}}
   if(G.autoNextT>0){G.autoNextT-=dt;
@@ -1012,7 +1374,7 @@ function advanceStage(){
     selChapter=G.chapter;selRoom=1;
     p.x=W/2;p.y=H-145;p.ammo=p.maxAmmo;p.reloadT=0;
     p.hp=clamp(p.hp+p.maxHp*0.5,0,p.maxHp);p.invuln=1.5;
-    banner('🗺️ 第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name);
+    banner(isEN()?`🗺️ Chapter ${G.chapter} ${chapterName(CHAPTERS[G.chapter-1])}`:'🗺️ 第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name);
     spawnRoom(1);saveGame();renderChapterSelect();updateHud();
     if(p.xp>=p.xpNeed){p.xp-=p.xpNeed;p.lv++;p.xpNeed=5+(p.lv-1)*4;showLevelUp();}
     return;}
@@ -1030,22 +1392,24 @@ function gainXp(n){
 
 // ---------- 升級三選一 ----------
 let currentCards=[];
-function showLevelUp(){
-  G.state='levelup';joy=null;$('roomBanner').style.opacity=0;
-  const pool=drawCards(); // 品質加權：強技能低機率、每局上限
-  currentCards=pool;
-  $('cards').innerHTML=pool.map((u,i)=>{
+function renderLevelCards(){
+  $('cards').innerHTML=currentCards.map((u,i)=>{
     const lv=G.player.upgrades[u.id]||0,t=tierOf(u.id);
     return `<div class="card" data-i="${i}" style="border-left-color:${t.color}"><div class="ico">${u.ico}</div>
-      <div><span class="tier" style="color:${t.color}">${t.label} · 上限×${t.cap}</span><b>${u.name} ${lv?`<span class="lv">已選 ×${lv}</span>`:''}</b><span>${u.desc}</span></div></div>`;}).join('');
+      <div><span class="tier" style="color:${t.color}">${tierLabel(t.label)} · ${L('上限','Cap')}×${t.cap}</span><b>${skillName(u)} ${lv?`<span class="lv">${L('已選','Picked')} ×${lv}</span>`:''}</b><span>${skillDesc(u)}</span></div></div>`;}).join('');
   document.querySelectorAll('#cards .card').forEach(c=>c.onclick=()=>pickUpgrade(+c.dataset.i));
+}
+function showLevelUp(){
+  G.state='levelup';joy=null;$('roomBanner').style.opacity=0;
+  currentCards=drawCards(); // 品質加權：強技能低機率、每局上限
+  renderLevelCards();
   $('levelPanel').classList.add('show');
 }
 function pickUpgrade(i){
   const u=currentCards[i],p=G.player;
   p.upgrades[u.id]=(p.upgrades[u.id]||0)+1;u.apply(p);
   $('levelPanel').classList.remove('show');
-  G.state='playing';banner(u.ico+' '+u.name+'！');updateHud();
+  G.state='playing';banner(u.ico+' '+skillName(u)+'！');updateHud();
   if(p.xp>=p.xpNeed){p.xp-=p.xpNeed;p.lv++;p.xpNeed=5+(p.lv-1)*4;showLevelUp();return;}
   if(G.autoNextT>0&&!G.enemies.length){G.autoNextT=0;advanceStage();}
 }
@@ -1054,8 +1418,8 @@ function pickUpgrade(i){
 let adCb=null,adTimer=null;
 function showAd(title,reward,cb){
   const prev=G.state;G.state='ad';adCb=cb;
-  $('adTitle').textContent='🎬 '+title+'（廣告佔位）';
-  $('adReward').textContent='獎勵：'+reward;
+  $('adTitle').textContent='🎬 '+title+L('（廣告佔位）',' (Placeholder)');
+  $('adReward').textContent=L('獎勵：','Reward: ')+reward;
   $('levelPanel').classList.remove('show');
   $('deadPanel').classList.remove('show');
   $('endPanel').classList.remove('show');
@@ -1067,32 +1431,73 @@ function showAd(title,reward,cb){
       const f=adCb;adCb=null;if(f)f(prev);}
     else $('adCount').textContent=n;},1000);
 }
-$('rerollBtn').onclick=()=>showAd('免費重抽三選一','重新抽 3 張升級卡',()=>showLevelUp());
-$('reviveBtn').onclick=()=>showAd('死亡復活','以 60% 生命復活一次',()=>{
+$('rerollBtn').onclick=()=>showAd(L('免費重抽三選一','Free Reroll'),L('重新抽 3 張升級卡','Draw 3 new skill cards'),()=>showLevelUp());
+$('reviveBtn').onclick=()=>showAd(L('死亡復活','Revive'),L('以 60% 生命復活一次','Revive once at 60% HP'),()=>{
   G.revived=true;const p=G.player;p.hp=Math.round(p.maxHp*0.6);p.invuln=2;
-  G.eprojs=[];G.state='playing';banner('🌾 稻草人重新站起來了！');updateHud();});
+  G.eprojs=[];G.state='playing';banner(L('🌾 稻草人重新站起來了！','🌾 The scarecrow stands again!'));updateHud();});
 $('doubleBtn').onclick=()=>{if(G.doubled)return;
-  showAd('結算翻倍','葵花籽 ×2',()=>{G.doubled=true;G.seeds*=2;
+  showAd(L('結算翻倍','Double Seeds'),L('葵花籽 ×2','Sunflower seeds ×2'),()=>{G.doubled=true;G.seeds*=2;
     $('endPanel').classList.add('show');fillEnd();G.state='end';});};
 
+function updateDeadInfo(){
+  $('deadInfo').innerHTML=isEN()?`Fell in room ${G.room} · defeated ${G.kills} monsters<br>`+
+    (G.revived?'(Revive already used this run)':'Use the simulated revive once to keep defending the farm'):
+    `倒在第 ${G.room} 房 · 擊退 ${G.kills} 隻怪物<br>`+
+    (G.revived?'（本局已用過復活）':'可以看廣告佔位復活一次，繼續守農場');
+}
 function showDead(){
   const p=G.player;
   if(p.reviveLv>0){p.reviveLv--;p.hp=Math.round(p.maxHp*0.6);p.invuln=2;G.eprojs=[];
-    banner('🪽 天使祝福！免費復活');updateHud();return;}
+    banner(L('🪽 天使祝福！免費復活','🪽 Angel blessing! Free revive'));updateHud();return;}
   G.state='dead';joy=null;
-  $('deadInfo').innerHTML=`倒在第 ${G.room} 房 · 擊退 ${G.kills} 隻怪物<br>`+
-    (G.revived?'（本局已用過復活）':'可以看廣告佔位復活一次，繼續守農場');
+  updateDeadInfo();
   $('reviveBtn').style.display=G.revived?'none':'';
   $('deadPanel').classList.add('show');
 }
 $('giveUpBtn').onclick=()=>{$('deadPanel').classList.remove('show');endGame(false);};
 
+
+function runAccuracy(){return G.stats&&G.stats.shots?Math.round(G.stats.hits/G.stats.shots*100):0;}
+function runTitle(){const a=runAccuracy();
+ if(G.lastWin&&G.chapter>=3)return L('👑 血月農場傳說','👑 Blood Moon Farm Legend');
+ if(G.kills>=80&&a>=70)return L('🎯 神射稻草人','🎯 Sharpshooter Scarecrow');
+ if(G.kills>=40)return L('🌾 守田老手','🌾 Field Guardian');
+ if(G.kills>=15)return L('🪵 稻草新兵','🪵 Straw Rookie');
+ return L('🌱 第一晚守田','🌱 First Night on Guard');}
+function drawShareCard(){const c=$('shareCanvas');if(!c)return;const x=c.getContext('2d');
+ const g=x.createLinearGradient(0,0,0,960);g.addColorStop(0,'#2b0d12');g.addColorStop(.55,'#17100d');g.addColorStop(1,'#3a2415');x.fillStyle=g;x.fillRect(0,0,720,960);
+ x.fillStyle='#d90429';x.beginPath();x.arc(652,64,30,0,7);x.fill(); // 小血月移右上角，不壓標題
+ x.fillStyle='rgba(255,150,140,.5)';x.beginPath();x.arc(643,56,10,0,7);x.fill();
+ x.fillStyle='#fff7ec';x.textAlign='center';
+ const shareTitle=L('稻草人彈弓傳奇','Scarecrow Slingshot');let titleSize=58;
+ x.font='900 '+titleSize+'px sans-serif';
+ while(x.measureText(shareTitle).width>500&&titleSize>30){titleSize-=2;x.font='900 '+titleSize+'px sans-serif';} // 標題限寬500，右緣610<月亮左緣622
+ x.fillText(shareTitle,360,120);
+ x.font='700 34px sans-serif';x.fillStyle='#ffd94d';x.fillText(runTitle(),360,190);
+ x.font='120px sans-serif';x.fillText('🌾',360,350);
+ const rows=[[L('到達房間','Room'),G.chapter+'-'+G.room+' / '+G.maxRoom],[L('擊退怪物','Monsters'),G.kills],[L('命中率','Accuracy'),runAccuracy()+'%'],[L('誤傷農場雞','Chicken hits'),G.stats.chickenHits||0],[L('收穫葵花籽','Seeds'),'🌻 '+G.seeds],[L('最終等級','Level'),'Lv.'+G.player.lv]];
+ x.font='700 36px sans-serif';rows.forEach((r,i)=>{const y=450+i*72;x.fillStyle='#cbb99f';x.textAlign='left';x.fillText(r[0],110,y);x.fillStyle='#fff7ec';x.textAlign='right';x.fillText(String(r[1]),610,y);});
+ x.textAlign='center';x.fillStyle='#d9b77e';x.font='700 28px sans-serif';x.fillText(L('守住農場，別打雞！','Guard the farm. Don\'t hit the chicken!'),360,910);}
+async function shareReport(){drawShareCard();const c=$('shareCanvas');
+ const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)return;
+ const file=new File([blob],'scarecrow-report.png',{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:L('稻草人彈弓傳奇成績單','Scarecrow Report')});return;}catch(e){if(e.name==='AbortError')return;}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='scarecrow-report.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+
 function fillEnd(){
   $('stRoom').textContent=G.room+' / '+G.maxRoom;
   $('stKill').textContent=G.kills;
   $('stLv').textContent=G.player.lv;
-  $('stSeed').textContent=G.seeds+(G.doubled?'（已翻倍）':'');
+  $('stSeed').textContent=G.seeds+(G.doubled?L('（已翻倍）',' (doubled)'):'');
   $('doubleBtn').style.display=G.doubled?'none':'';
+  const rank=$('endTitleRank');if(rank)rank.textContent=runTitle()+' · '+L('命中率 ','Accuracy ')+runAccuracy()+'% · '+L('誤傷雞 ','Chicken hits ')+(G.stats.chickenHits||0);
+  drawShareCard();
+}
+function updateEndText(){
+  const win=!!G.lastWin;
+  $('endTitle').textContent=win?L('🏆 農場守住了！惡魔王被打退了','🏆 The Farm Is Safe!') : L('🌾 農場失守，下次再來','🌾 The Farm Has Fallen');
+  $('endInfo').textContent=isEN()?(win?`Chapter ${G.chapter} ${chapterName(CHAPTERS[G.chapter-1])} cleared! `+(G.chapter<3?'The next chapter is unlocked.':'All three chapters cleared!'):`The scarecrow fell in Chapter ${G.chapter}, Room ${G.room}. Progress saved.`):
+    (win?('第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name+' 通關！'+(G.chapter<3?'下一章已解鎖。':'三章全通關！')):('稻草人倒在第'+G.chapter+'章第 '+G.room+' 房，進度已存檔，下次繼續。'));
 }
 function endGame(win){
   G.state='end';joy=null;$('levelPanel').classList.remove('show');
@@ -1101,21 +1506,25 @@ function endGame(win){
     if(G.chapter<3)SAVE.unlockedChapter=Math.max(SAVE.unlockedChapter,G.chapter+1);}
   if(!G.seedsSaved){G.seedsSaved=true;SAVE.totalSeeds+=G.seeds;}
   if(win&&G.chapter<3){selChapter=G.chapter+1;selRoom=1;}
+  G.lastWin=win;
+  SAVE.best=SAVE.best||{kills:0,room:0,seeds:0,accuracy:0};
+  SAVE.best.kills=Math.max(SAVE.best.kills,G.kills);SAVE.best.room=Math.max(SAVE.best.room,G.room);
+  SAVE.best.seeds=Math.max(SAVE.best.seeds,G.seeds);SAVE.best.accuracy=Math.max(SAVE.best.accuracy,runAccuracy());
   saveGame();renderChapterSelect();$('bottomNav').style.display='flex';
-  $('endTitle').textContent=win?'🏆 農場守住了！惡魔王被打退了':'🌾 農場失守，下次再來';
-  $('endInfo').textContent=win?('第'+G.chapter+'章 '+CHAPTERS[G.chapter-1].name+' 通關！'+(G.chapter<3?'下一章已解鎖。':'三章全通關！')):('稻草人倒在第'+G.chapter+'章第 '+G.room+' 房，進度已存檔，下次繼續。');
+  updateEndText();
   fillEnd();$('endPanel').classList.add('show');updateHud();
 }
 function startGame(){
   G.chapter=selChapter;G.maxRoom=CHAPTERS[selChapter-1].rooms;G.room=Math.min(selRoom,G.maxRoom);G.kills=0;G.seeds=0;G.time=0;G.revived=false;G.doubled=false;G.seedsSaved=false;
   SAVE.runs++;saveGame();
   G.player=newPlayer();G.parts=[];G.texts=[];G.gems=[];G.pickups=[];G.allies=[];G.trails=[];
-  G.stats={shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0};
-  ['homePanel','endPanel','deadPanel','levelPanel','dexPanel'].forEach(id=>$(id).classList.remove('show'));
+  G.stats={shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0,chickenHits:0};G.chicken={x:70,y:610,vx:38,dir:1,scared:0};
+  ['homePanel','endPanel','deadPanel','levelPanel','dexPanel','shopPanel','weaponPanel'].forEach(id=>$(id).classList.remove('show'));
   G.state='playing';G.autoNextT=0;$('bottomNav').style.display='none';spawnRoom(G.room);updateHud();
 }
 $('startBtn').onclick=startGame;
 $('againBtn').onclick=startGame;
+$('shareBtn').onclick=shareReport;
 
 // ---------- HUD ----------
 function updateHud(){
@@ -1135,10 +1544,10 @@ function updateHud(){
   if(sr&&updateHud._sr!==srKey){updateHud._sr=srKey;
     sr.innerHTML=Object.entries(p.upgrades).map(([id,lv])=>{
       const u=UPGRADES.find(x=>x.id===id);if(!u)return '';
-      return `<span class="skillChip" title="${u.name}">${u.ico}${lv>1?`<em>×${lv}</em>`:''}</span>`;}).join('');}
+      return `<span class="skillChip" title="${skillName(u)}">${u.ico}${lv>1?`<em>×${lv}</em>`:''}</span>`;}).join('');}
   $('seedPill').textContent='🌻 '+G.seeds;
   const ap=$('ammoPill');
-  ap.textContent=p.reloadT>0?'🪨 換彈中…':ammoName(p)+' '+p.ammo+' / '+p.maxAmmo;
+  ap.textContent=p.reloadT>0?L('🪨 換彈中…','🪨 Reloading…'):ammoName(p)+' '+p.ammo+' / '+p.maxAmmo;
   ap.classList.toggle('low',p.ammo<=3||p.reloadT>0);
   $('hpBar').style.width=clamp(p.hp/p.maxHp*100,0,100)+'%';
   $('hpText').textContent='❤️ '+Math.ceil(p.hp)+' / '+p.maxHp;
@@ -1166,7 +1575,7 @@ function draw(){
     ctx.fillText(PICKUP_ICON[pk.kind]||'✨',pk.x,pk.y+Math.sin(G.time*5+pk.x)*3);}
   for(const al of G.allies){ctx.font='30px sans-serif';ctx.textAlign='center';
     ctx.fillText('💀',al.x,al.y);ctx.font='10px sans-serif';ctx.fillStyle='#fff';
-    ctx.fillText('冥界戰士',al.x,al.y+14);}
+    ctx.fillText(L('冥界戰士','Underworld Warrior'),al.x,al.y+14);}
   // 陷阱與石牆（地面層）
   for(const t of G.traps){
     if(t.kind==='poison'){ctx.fillStyle='rgba(60,160,60,.4)';ctx.beginPath();ctx.ellipse(t.x,t.y,t.r,t.r*0.62,0,0,6.29);ctx.fill();
@@ -1196,6 +1605,7 @@ function draw(){
   const actors=[];
   for(const e of G.enemies)actors.push({y:e.y,f:()=>drawEnemy(e)});
   actors.push({y:G.player.y,f:()=>drawPlayer()});
+  if(G.chicken)actors.push({y:G.chicken.y,f:()=>drawChicken(G.chicken)});
   actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());
   {const p=G.player;
    {const orbDraw=[['#ff8c1a',p.firecircle],['#c94f7e',p.vampcircle],['#e8e4d8',p.circleweb],
@@ -1242,6 +1652,52 @@ function draw(){
     ctx.fillStyle='#ffffffcc';ctx.beginPath();
     ctx.arc(joy.ox+dx/d*c,joy.oy+dy/d*c,14,0,6.29);ctx.fill();}
   ctx.restore();
+}
+function drawChicken(c){ // 原創程式繪製完整雞：尾巴/身體/翅膀/頭冠/喙/腳，地面走動（不用 emoji 頭）
+  const scared=c.scared>0,step=Math.sin(G.time*(scared?17:10)),bob=Math.abs(Math.sin(G.time*(scared?17:10)))*2;
+  const peck=scared?0:Math.max(0,Math.sin(G.time*.9))>0.92?5:0; // 偶爾低頭啄地
+  ctx.save();ctx.translate(c.x,c.y);
+  ctx.fillStyle='#00000055';ctx.beginPath();ctx.ellipse(0,25,21,5.5,0,0,6.29);ctx.fill(); // 地面影子
+  ctx.scale(c.dir,1);ctx.translate(0,-bob);
+  // 腳（交替跨步，腳掌貼地）
+  ctx.strokeStyle='#e8912d';ctx.lineWidth=2.6;ctx.lineCap='round';
+  for(const[legX,ph]of[[-6,step],[6,-step]]){
+    const footX=legX+ph*5,footY=25+bob-Math.max(0,ph)*3;
+    ctx.beginPath();ctx.moveTo(legX,11);ctx.lineTo(footX,footY);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(footX-4,footY);ctx.lineTo(footX+5,footY);ctx.stroke();}
+  // 尾巴（三根上翹尾羽）
+  ctx.strokeStyle='#e8d9b8';ctx.lineWidth=4.5;
+  for(const[tx,ty]of[[-26,-20],[-29,-12],[-27,-4]]){
+    ctx.beginPath();ctx.moveTo(-15,-4);ctx.quadraticCurveTo(-24,-8,tx,ty);ctx.stroke();}
+  ctx.strokeStyle='#c9a86a';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-15,-5);ctx.quadraticCurveTo(-23,-10,-27,-17);ctx.stroke();
+  // 身體
+  ctx.fillStyle='#f7efdb';ctx.strokeStyle='#d8c39a';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.ellipse(0,0,20,15,-0.12,0,6.29);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#efe0c2';ctx.beginPath();ctx.ellipse(6,7,13,8,-0.1,0,6.29);ctx.fill(); // 腹部陰影
+  // 翅膀（受驚拍翅）
+  ctx.save();ctx.translate(-3,-2);ctx.rotate(scared?Math.sin(G.time*26)*.55:-0.15);
+  ctx.fillStyle='#e6d3ae';ctx.strokeStyle='#c9a86a';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.ellipse(-3,3,11,7,0.35,0,6.29);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#c9a86a';ctx.beginPath();ctx.moveTo(-11,1);ctx.quadraticCurveTo(-3,6,5,7);ctx.stroke();
+  ctx.restore();
+  // 脖子+頭
+  ctx.strokeStyle='#f7efdb';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(13,-6);ctx.lineTo(18,-13+peck);ctx.stroke();
+  ctx.fillStyle='#fbf5e6';ctx.strokeStyle='#d8c39a';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.arc(19,-15+peck,9,0,6.29);ctx.fill();ctx.stroke();
+  // 雞冠（三顆紅瘤）+肉垂
+  ctx.fillStyle='#d90429';
+  for(const[cx,cy,cr]of[[13,-23,4],[19,-25,4.6],[25,-23,4]]){
+    ctx.beginPath();ctx.arc(cx,cy+peck,cr,0,6.29);ctx.fill();}
+  ctx.beginPath();ctx.ellipse(24,-7+peck,3.2,4.6,0.2,0,6.29);ctx.fill();
+  // 喙
+  ctx.fillStyle='#f59e0b';ctx.beginPath();
+  ctx.moveTo(27,-17+peck);ctx.lineTo(36,-14+peck);ctx.lineTo(27,-11+peck);ctx.closePath();ctx.fill();
+  // 眼睛
+  ctx.fillStyle='#1c1c1c';ctx.beginPath();ctx.arc(21,-16+peck,1.9,0,6.29);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(21.7,-16.7+peck,.7,0,6.29);ctx.fill();
+  ctx.restore();
+  if(scared){ctx.font='17px sans-serif';ctx.textAlign='center';ctx.fillText('💢',c.x,c.y-38);}
 }
 function drawFieldRaw(){
   // 血月夜空
@@ -1314,14 +1770,15 @@ function drawField(){
   fieldCache.getContext('2d').drawImage(cv,0,0);
 }
 function drawGate(){
-  const gx=W/2,gy=132;ctx.save();ctx.translate(gx,gy);ctx.scale(.82,.82);ctx.translate(-gx,-gy);
+  const gx=W/2,gy=178;ctx.save();ctx.translate(gx,gy);ctx.scale(.82,.82);ctx.translate(-gx,-gy); // 門下移，標籤離開 HUD 進度列不被遮
   // 石柱 + 鐵門框
   ctx.fillStyle='#241a1c';ctx.fillRect(gx-70,gy-52,16,72);ctx.fillRect(gx+54,gy-52,16,72);
   ctx.fillStyle='#332226';ctx.fillRect(gx-78,gy-64,156,14);
   ctx.fillStyle='#1a0d0f';ctx.fillRect(gx-54,gy-50,108,68); // 門洞黑底
-  ctx.font='900 14px sans-serif';ctx.textAlign='center';
-  ctx.fillStyle='#e8c9b0';
-  ctx.fillText(G.room>=G.maxRoom?'☠ 惡魔王的田':('第 '+(G.room+1)+' 塊田 →'),gx,gy-53);
+  ctx.font='900 15px sans-serif';ctx.textAlign='center';
+  const gateLabel=G.room>=G.maxRoom?L('☠ 惡魔王的田',"☠ Boss Field"):(isEN()?('Field '+(G.room+1)+' →'):('第 '+(G.room+1)+' 塊田 →'));
+  ctx.strokeStyle='#000000cc';ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeText(gateLabel,gx,gy-53);
+  ctx.fillStyle='#ffe9b0';ctx.fillText(gateLabel,gx,gy-53);
   if(G.gateOpen){
     // 門開：紅光透出＋鐵門扇外開
     const glow=0.5+Math.sin(G.time*6)*0.25;
@@ -1329,7 +1786,7 @@ function drawGate(){
     lg.addColorStop(0,`rgba(255,90,60,${glow})`);lg.addColorStop(1,'rgba(120,10,16,.25)');
     ctx.fillStyle=lg;ctx.fillRect(gx-52,gy-50,104,68);
     ctx.fillStyle='#ffe9e0';ctx.font='900 19px sans-serif';
-    ctx.fillText('⬆ 往上走',gx,gy+2);
+    ctx.fillText(L('⬆ 往上走','⬆ Go up'),gx,gy+2);
     for(const dir of[-1,1]){ // 鐵欄門扇
       ctx.save();ctx.translate(gx+dir*52,gy-50);ctx.scale(dir,1);ctx.rotate(-0.85);
       ctx.strokeStyle='#3d2c30';ctx.lineWidth=4;
@@ -1351,8 +1808,10 @@ function drawGate(){
     ctx.moveTo(gx+40,gy-44);ctx.lineTo(gx-40,gy+12);ctx.stroke();ctx.setLineDash([]);
     const blink=(Math.sin(G.time*4)>0)?'#ff3b30':'#6e0a10'; // 紅警示燈
     ctx.fillStyle=blink;ctx.beginPath();ctx.arc(gx,gy-16,7,0,6.29);ctx.fill();ctx.fillStyle='#ff8a7a';ctx.beginPath();ctx.arc(gx,gy-16,3,0,6.29);ctx.fill();
-    ctx.fillStyle='#cbb9a3';ctx.font='800 12px sans-serif';
-    ctx.fillText('🔒 清空怪物開門',gx,gy+34);
+    ctx.font='900 13.5px sans-serif';
+    const lockLabel=L('🔒 清空怪物開門','🔒 Clear monsters to open');
+    ctx.strokeStyle='#000000cc';ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeText(lockLabel,gx,gy+36);
+    ctx.fillStyle='#ffe9b0';ctx.fillText(lockLabel,gx,gy+36);
   }
   ctx.restore();
 }
@@ -1428,8 +1887,8 @@ function drawScarecrow(x,y,face,scale,ghost){
   // 草帽
   ctx.fillStyle='#e8c85a';ctx.beginPath();ctx.ellipse(0,-97,27,8,0,0,6.29);ctx.fill();
   ctx.beginPath();ctx.ellipse(0,-101,15,10,0,Math.PI,0);ctx.fill();
-  ctx.strokeStyle='#c94f4f';ctx.lineWidth=4;
-  ctx.beginPath();ctx.ellipse(0,-98,15.5,5,0,0,Math.PI);ctx.stroke(); // 帽帶
+  ctx.strokeStyle=SAVE.cosmetic==='bloodhat'?'#ff2038':'#c94f4f';ctx.lineWidth=SAVE.cosmetic==='bloodhat'?6:4;
+  ctx.beginPath();ctx.ellipse(0,-98,15.5,5,0,0,Math.PI);ctx.stroke(); // 帽帶（血月草帽外觀）
   ctx.restore();
 }
 function drawPlayer(){
@@ -1482,6 +1941,19 @@ function drawProjs(){
     ctx.restore();
   }
 }
+function drawEnemyLabel(e){ // 名稱標籤：深色膠囊底+粗描邊白字，兩種畫質都畫，糊底也讀得清
+  const label=enemyLabel(e.type);
+  ctx.font='900 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  const w=ctx.measureText(label).width+14,h=19,x=e.x-w/2,y=e.y+e.r+7;
+  ctx.fillStyle='#0d0406cc';ctx.strokeStyle='#8a1a20';ctx.lineWidth=1;
+  ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(x,y,w,h,9);else ctx.rect(x,y,w,h);
+  ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.lineJoin='round';
+  ctx.strokeText(label,e.x,y+h/2+0.5);
+  ctx.fillStyle='#fff7ec';ctx.fillText(label,e.x,y+h/2+0.5);
+  ctx.textBaseline='alphabetic';
+}
 function drawEnemySimple(e){ // 低效能模式簡化造型（省逐幀路徑繪製）
   const bob=Math.sin(e.t*4+e.seedPhase)*3;
   ctx.save();ctx.translate(e.x,e.y+bob);
@@ -1508,6 +1980,7 @@ function drawEnemySimple(e){ // 低效能模式簡化造型（省逐幀路徑繪
   if(e.type!=='boss'&&e.hp<e.maxHp){
     ctx.fillStyle='#00000088';ctx.fillRect(e.x-18,e.y-e.r-13,36,5);
     ctx.fillStyle='#c8102e';ctx.fillRect(e.x-18,e.y-e.r-13,36*clamp(e.hp/e.maxHp,0,1),5);}
+  drawEnemyLabel(e);
 }
 function drawEnemy(e){
   if(quality>=1)return drawEnemySimple(e);
@@ -1606,12 +2079,7 @@ function drawEnemy(e){
   if(e.type!=='boss'&&e.hp<e.maxHp){
     ctx.fillStyle='#00000088';ctx.fillRect(e.x-18,e.y-e.r-13,36,5);
     ctx.fillStyle='#c8102e';ctx.fillRect(e.x-18,e.y-e.r-13,36*clamp(e.hp/e.maxHp,0,1),5);}
-  // 名稱標籤（低效能模式省略，省 strokeText）
-  if(quality<2||e.type==='boss'){
-  ctx.font='700 11px sans-serif';ctx.textAlign='center';
-  ctx.strokeStyle='#000a';ctx.lineWidth=3;
-  const label=ETYPES[e.type].label;
-  ctx.strokeText(label,e.x,e.y+e.r+15);ctx.fillStyle='#fff';ctx.fillText(label,e.x,e.y+e.r+15);}
+  drawEnemyLabel(e);
 }
 
 // ---------- 試玩驗證用 debug（無 UI 入口） ----------
@@ -1624,7 +2092,7 @@ G.debug={
     upgrades:{...G.player.upgrades},
     dmg:Math.round(G.player.dmg),fireRate:+G.player.fireRate.toFixed(2),
     speed:Math.round(G.player.speed),multishot:G.player.multishot,tracking:G.player.tracking,blaze:G.player.blaze,
-    chapter:G.chapter,poolSize:UPGRADES.length,traps:G.traps.map(t=>t.kind),walls:G.walls.length,autoNextT:+G.autoNextT.toFixed(2),save:JSON.parse(JSON.stringify(SAVE)),selChapter,selRoom,
+    chapter:G.chapter,poolSize:UPGRADES.length,weapon:G.player.weaponId,crit:G.player.crit,gems:SAVE.gems,scrolls:SAVE.scrolls,equipped:SAVE.equipped,weapons:JSON.parse(JSON.stringify(SAVE.weapons)),traps:G.traps.map(t=>t.kind),walls:G.walls.length,autoNextT:+G.autoNextT.toFixed(2),save:JSON.parse(JSON.stringify(SAVE)),selChapter,selRoom,
     bossHp:(()=>{const b=G.enemies.find(e=>e.type==='boss');return b?Math.round(b.hp):null;})(),quality,frameEma:+frameEma.toFixed(1),parts:G.parts.length,ammo:G.player.ammo,maxAmmo:G.player.maxAmmo,reloading:G.player.reloadT>0}),
   gainXp:n=>gainXp(n),
   gotoRoom:n=>{G.room=n;G.player.x=W/2;G.player.y=H-145;G.state='playing';
@@ -1639,6 +2107,8 @@ G.debug={
   poolIds:()=>UPGRADES.map(u=>u.id),
   startAt:(ch,rm)=>{selChapter=ch;selRoom=rm;startGame();},
   resetSave:()=>{localStorage.removeItem(SAVE_KEY);},
+  lang:()=>LANG,
+  setLang:l=>{LANG=(l==='en')?'en':'zh';try{localStorage.setItem(LANG_KEY,LANG);}catch(e){}applyLanguage();return LANG;},
   cards:()=>currentCards.map(c=>c.id),
   drawSim:(n)=>{const counts={};let strongCards=0,totalCards=0;
     for(let i=0;i<n;i++){for(const u of drawCards()){
@@ -1695,23 +2165,31 @@ function renderDex(){
   const tiers=[['破格',0,3],['S 級',3,11],['A 級',11,43],['B 級',43,75],['C 級',75,85],['D 級',85,94],['情境',94,101]];
   $('dexList').innerHTML=tiers.map(([label,a,b])=>{
     const t=tierOf(UPGRADES[a].id);
-    return `<div class="dexTier" style="color:${t.color}">${label}（${b-a}）· 權重${t.weight} · 每局上限×${t.cap}${t.strong?' · 強技能':''}</div>`+
-      UPGRADES.slice(a,b).map(u=>`<div class="dexItem"><div class="ico">${u.ico}</div><div><b>${u.name}</b><span>${u.desc}</span></div></div>`).join('');
+    return `<div class="dexTier" style="color:${t.color}">${tierLabel(label)} (${b-a}) · ${L('權重','Weight')} ${t.weight} · ${L('每局上限','Run cap')}×${t.cap}${t.strong?L(' · 強技能',' · Power skill'):''}</div>`+
+      UPGRADES.slice(a,b).map(u=>`<div class="dexItem"><div class="ico">${u.ico}</div><div><b>${skillName(u)}</b><span>${skillDesc(u)}</span></div></div>`).join('');
   }).join('');}
 function navTo(which){
-  $('homePanel').classList.toggle('show',which!=='dex');
+  $('homePanel').classList.toggle('show',which==='home'||which==='chapter');
   $('dexPanel').classList.toggle('show',which==='dex');
+  $('shopPanel').classList.toggle('show',which==='shop');
+  $('weaponPanel').classList.toggle('show',which==='weapon');
+  $('navShop').classList.toggle('sel',which==='shop');
+  $('navWeapon').classList.toggle('sel',which==='weapon');
   $('navHome').classList.toggle('sel',which==='home');
   $('navChapter').classList.toggle('sel',which==='chapter');
   $('navDex').classList.toggle('sel',which==='dex');
+  if(which==='shop')renderShop();
+  if(which==='weapon')renderWeapons();
   if(which==='chapter'){const c=document.querySelector('.chapterCard');
     if(c)c.scrollIntoView({behavior:'smooth',block:'center'});}
   if(which==='home')$('homePanel').scrollTop=0;}
+$('navShop').onclick=()=>navTo('shop');
+$('navWeapon').onclick=()=>navTo('weapon');
 $('navHome').onclick=()=>navTo('home');
 $('navChapter').onclick=()=>navTo('chapter');
 $('navDex').onclick=()=>navTo('dex');
-renderDex();
-renderChapterSelect();updateHud();
+$('langBtn').onclick=()=>{LANG=isEN()?'zh':'en';try{localStorage.setItem(LANG_KEY,LANG);}catch(e){}applyLanguage();};
+applyLanguage();
 </script>
 </body>
 </html>
