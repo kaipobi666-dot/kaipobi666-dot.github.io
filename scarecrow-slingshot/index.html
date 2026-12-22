@@ -214,7 +214,7 @@
     <button class="btn" id="startBtn">▶ 開始守農場</button>
     <div class="feat" id="featBox" style="width:100%">
       🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>
-      🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>101 技能</b><br>
+      🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>102 技能</b><br>
       🚪 清房<b>自動進下一房/章</b> · 第 25 房 Boss<br>
       🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位
     </div>
@@ -223,8 +223,8 @@
 
   <!-- 技能圖鑑 -->
   <div class="panel" id="dexPanel">
-    <h2 id="dexTitle">🌾 技能圖鑑（101）</h2>
-    <p id="dexIntro" style="font-size:13px">弓箭傳說101技能機制 · 原創命名 · 強技能低機率 · 每局上限</p>
+    <h2 id="dexTitle">🌾 技能圖鑑（102）</h2>
+    <p id="dexIntro" style="font-size:13px">弓箭傳說技能機制對照＋原創流星大招 · 原創命名 · 強技能低機率 · 每局上限</p>
     <div id="dexList"></div>
   </div>
 
@@ -348,11 +348,11 @@ function applyLanguage(){
   setHTML('homeIntro','血月之下，幽靈、骷髏、惡魔爬進農場。<br>移動中也能射，守住整章農田——活下去。','Under the blood moon, ghosts, skeletons and demons invade the farm.<br>Shoot while moving and survive every room.');
   setText('chapterTitle','🗺️ 闖關章節','🗺️ Chapters');
   setHTML('featBox',
-   '🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>101 技能</b>（破格/S 低機率）<br>🚪 清房<b>自動進下一房/章</b> · 第 25 房 Boss<br>🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位',
-   '🎯 <b>Shoot while moving</b> · stones lead moving enemies<br>🪨 <b>12 shots</b>, auto-reload · pick 1 of 3 from <b>101 skills</b><br>🚪 Rooms advance automatically · boss in room 25<br>🧱 Dodge walls, spikes, fire and poison pools');
+   '🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>102 技能</b>（破格/S 低機率）<br>🚪 清房<b>自動進下一房/章</b> · 第 25 房 Boss<br>🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位',
+   '🎯 <b>Shoot while moving</b> · stones lead moving enemies<br>🪨 <b>12 shots</b>, auto-reload · pick 1 of 3 from <b>102 skills</b><br>🚪 Rooms advance automatically · boss in room 25<br>🧱 Dodge walls, spikes, fire and poison pools');
   setText('prototypeNote','程式手繪美術 · 商城規劃佔位 · 無真實內購','Code-drawn art · shop is a placeholder · no real IAP');
-  setText('dexTitle','🌾 技能圖鑑（101）','🌾 Skill Index (101)');
-  setText('dexIntro','弓箭傳說101技能機制 · 原創命名 · 強技能低機率 · 每局上限','101 original-named skills · rare power picks · per-run caps');
+  setText('dexTitle','🌾 技能圖鑑（102）','🌾 Skill Index (102)');
+  setText('dexIntro','弓箭傳說技能機制對照＋原創流星大招 · 原創命名 · 強技能低機率 · 每局上限','102 original-named skills · rare power picks · per-run caps');
   setText('navHomeLabel','守田','Farm');
   setText('navChapterLabel','章節','Chapters');
   setText('navDexLabel','技能','Skills');
@@ -389,8 +389,8 @@ const G={
   state:'home', // home playing levelup ad dead end
   room:1, maxRoom:25, chapter:1, kills:0, seeds:0, time:0, seedsSaved:false,
   player:null, enemies:[], projs:[], eprojs:[], parts:[], texts:[], gems:[], 
-  gateOpen:false, autoNextT:0, traps:[], walls:[], revived:false, doubled:false, shake:0, hitStop:0, pickups:[], allies:[], trails:[],
-  stats:{shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0},
+  gateOpen:false, autoNextT:0, traps:[], walls:[], revived:false, doubled:false, shake:0, hitStop:0, pickups:[], allies:[], trails:[], meteors:[], blasts:[],
+  stats:{shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0,meteorWaves:0,meteorCount:0,meteorDamage:0,meteorWaveAt:[]},
 };
 const CHAPTERS=[
  {name:'血月農場',boss:'惡魔王',rooms:25,hpMul:1,spdMul:1,seedMul:1},
@@ -536,12 +536,12 @@ function newPlayer(){const p={x:W/2,y:H-145,r:15,hp:100,maxHp:100,lv:1,xp:0,xpNe
   blazemeteorpotion:0,boltmeteorpotion:0,fairybreath:0,fairybreathCd:6,frostmeteorpotion:0,bombsprite:0,
   charged:0,chargedCount:0,bladepotion:0,luckycracker:0,waterwalker:0,wounded:0,woundedStacks:0,
   energybeam:0,beamCd:4,giantarrow:0,fierypath:0,trailCd:0,weaponenchant:0,
-  energyring:0,ringCd:5,swiftarrow:0,sacred:0,sacredCd:10,
+  energyring:0,ringCd:5,swiftarrow:0,sacred:0,sacredCd:10,skyfirerain:0,
   frenzyT:0,bladeT:0,potionCd:8,spriteShot:0,orbHitCd:{}};
   const ws=equippedStats();p.dmg+=ws.dmg;p.fireRate*=1+ws.rate;p.maxHp+=ws.hp;p.hp=p.maxHp;p.crit=ws.crit;p.bossDmg+=ws.boss;p.weaponId=SAVE.equipped;return p;}
 G.player=newPlayer();
 
-// ---------- 升級池：弓箭傳說101技能機制（原有自創技能已取消，全部原創命名） ----------
+// ---------- 升級池：102技能（弓箭傳說機制對照101＋原創流星定時大招1，全部原創命名） ----------
 const UPGRADES=[
  // 破格3
  {id:'superblaze',ico:'🌋',name:'烈焰熔心',desc:'命中必燃燒，每秒 +12 傷害、持續 +1 秒（可疊加）',apply:p=>{p.superblaze++;}},
@@ -556,7 +556,7 @@ const UPGRADES=[
  {id:'vampcircle',ico:'🦇',name:'吸血旋環',desc:'旋轉蝙蝠環繞，碰到敵人造成傷害並回血',apply:p=>{p.vampcircle++;}},
  {id:'revive',ico:'🪽',name:'晨曦再起',desc:'本局死亡時免費復活 1 次（60% 生命）',apply:p=>{p.reviveLv++;}},
  {id:'longrange',ico:'🔭',name:'遠距狙擊',desc:'距離越遠傷害越高，300px 以上 +40%（可疊加）',apply:p=>{p.longrange++;}},
- // A級32
+ // A級33
  {id:'invincpotion',ico:'✨',name:'星光藥瓶',desc:'定期掉落藥水，拾取後無敵 2 秒',apply:p=>{p.invincpotion++;spawnPickup('invinc');}},
  {id:'frenzypotion',ico:'🍶',name:'狂暴藥瓶',desc:'定期掉落藥水，拾取後射速 +80% 持續 5 秒',apply:p=>{p.frenzypotion++;spawnPickup('frenzy');}},
  {id:'giant',ico:'🗿',name:'巨人稻草',desc:'體型變大、傷害 +30%、生命上限 +20，移速 -8%',apply:p=>{p.giant++;p.dmg*=1.3;p.maxHp+=20;p.hp+=20;p.speed*=0.92;}},
@@ -583,6 +583,7 @@ const UPGRADES=[
  {id:'meteorpursuit',ico:'☄️',name:'流星追獵',desc:'流星專砸血最厚的敵人，並追加一次 60% 追擊',apply:p=>{p.meteorpursuit++;if(!p.meteorLv)p.meteorLv=1;}},
  {id:'beamcircle',ico:'🔆',name:'光束旋環',desc:'旋轉光束掃過敵人持續造成傷害',apply:p=>{p.beamcircle++;}},
  {id:'chainmeteor',ico:'⛓️',name:'連鎖流星',desc:'流星命中後連鎖砸向附近 2 隻敵人（50% 傷害）',apply:p=>{p.chainmeteor++;if(!p.meteorLv)p.meteorLv=1;}},
+ {id:'skyfirerain',ico:'🌌',name:'天火稻草雨',desc:'定時大招：每 6 秒天降 3 顆燃燒稻草流星（警告圈 0.7 秒後落下，範圍傷害，移動中照常觸發）；可疊加：每層 +1 顆、間隔 -0.7 秒（最短 4.6 秒、每波最多 6 顆）',apply:p=>{p.skyfirerain++;p.meteorLv++;p.meteorCd=Math.min(p.meteorCd,2.5);}},
  {id:'assault',ico:'⚡',name:'突擊飛劍',desc:'每次射擊 30% 召喚飛劍（75% 傷害，可疊加機率）',apply:p=>{p.assault++;}},
  {id:'superfreeze',ico:'🧊',name:'極寒霜凍',desc:'命中 25% 凍結敵人 1 秒，並附帶減速',apply:p=>{p.superfreeze++;p.frost++;}},
  {id:'ricochet',ico:'🪃',name:'彈射飛石',desc:'彈道：命中後彈向附近敵人 +1 次（70% 傷害）',apply:p=>{p.ricochet++;}},
@@ -654,7 +655,7 @@ const UPGRADES=[
 ];
 
 
-// 101 技能英文名稱與說明（原創命名對照）
+// 102 技能英文名稱與說明（原創命名對照）
 const SKILL_EN={
 superblaze:['Molten Blaze Heart','Every hit burns: +12 damage/sec and +1s duration (stacks)'],
 standstrong:['Rooted Stance','+50% damage while standing still (stacks)'],
@@ -693,6 +694,7 @@ luckyheart:['Lucky Heart','Kills have a 12% chance to drop a heart that heals 15
 meteorpursuit:['Meteor Pursuit','Meteors target the toughest enemy, then strike again at 60%'],
 beamcircle:['Beam Orbit','A rotating beam continuously damages enemies'],
 chainmeteor:['Chain Meteor','Meteor hits chain to 2 nearby enemies at 50% damage'],
+skyfirerain:['Skyfire Straw Rain','Timed ult: every 6s, 3 burning straw meteors fall after a 0.7s warning ring (area damage, triggers while moving); stacks: +1 meteor and -0.7s interval per stack (min 4.6s, max 6 per wave)'],
 assault:['Assault Sword','Each shot has a 30% chance to summon a sword (75% damage; chance stacks)'],
 superfreeze:['Deep Freeze','Hits have a 25% chance to freeze for 1s and slow'],
 ricochet:['Ricochet Stone','Ballistic: hits bounce to 1 nearby enemy at 70% damage'],
@@ -805,7 +807,7 @@ function trapAt(x,y){
   return null;
 }
 function spawnRoom(room){
-  G.enemies=[];G.projs=[];G.eprojs=[];G.gateOpen=false;makeTraps(room);
+  G.enemies=[];G.projs=[];G.eprojs=[];G.meteors=[];G.blasts=[];G.gateOpen=false;makeTraps(room);
   const ch=CHAPTERS[G.chapter-1];
   const scale=(1+(room-1)*0.07)*ch.hpMul; // 血量隨房間+章節成長
   const add=(type,x,y)=>{const b=ETYPES[type];
@@ -869,12 +871,23 @@ function spawnPickup(kind,x,y){const p=G.player;
   G.pickups.push({kind,x:x??clamp(p.x+rand(-60,60),30,W-30),y:y??clamp(p.y-rand(40,110),150,H-80),t:0});}
 function spawnAlly(){const p=G.player;
   G.allies.push({x:clamp(p.x-46,30,W-30),y:p.y+6,cd:0.5,hp:999});}
+const METEOR_WARN=0.7,METEOR_R=88,METEOR_MAX_PENDING=8; // 警告圈秒數/爆炸半徑/同屏待落上限（不遮主角與敵彈：地面圈+最高圖層危險提示）
 function meteorStrike(tx,ty,mul,element){
+  // 定時大招排程：先警告圈 0.7 秒（同波錯開 0.12 秒）再落下；待落上限 8，超限捨棄最弱的追加彈，避免滿屏
+  if(G.meteors.length>=METEOR_MAX_PENDING)return false;
+  const stagger=G.meteors.filter(m=>m.t<0.05).length*0.12;
+  G.meteors.push({x:clamp(tx,40,W-40),y:clamp(ty,140,H-60),mul,element: element||null,t:0,warn:METEOR_WARN+stagger,r:METEOR_R});
+  G.stats.meteorCount=(G.stats.meteorCount||0)+1;return true;
+}
+function meteorImpact(m){
+  const tx=m.x,ty=m.y,mul=m.mul,element=m.element;
   const p=G.player;burst(tx,ty,element==='frost'?'#bfe3ff':element==='toxic'?'#7ee06b':'#ff8c1a',20);
+  G.blasts.push({x:tx,y:ty,r:METEOR_R,t:0,life:0.32,color:element==='frost'?'#bfe3ff':element==='toxic'?'#7ee06b':'#ff8c1a'});
   addText(tx,ty-42,'☄️','#ffb37a');
-  for(const e of[...G.enemies]){if(dist2(e.x,e.y,tx,ty)<88*88){
-    let m=mul;if(p.demonmeteor>0&&(e.type==='demon'||e.type==='boss'))m*=1+0.8*p.demonmeteor;
-    damageEnemy(e,p.dmg*m*(e.type==='boss'?1+p.bossDmg:1));
+  for(const e of[...G.enemies]){if(dist2(e.x,e.y,tx,ty)<METEOR_R*METEOR_R){
+    let mm=mul;if(p.demonmeteor>0&&(e.type==='demon'||e.type==='boss'))mm*=1+0.8*p.demonmeteor;
+    const dealt=p.dmg*mm*(e.type==='boss'?1+p.bossDmg:1);
+    G.stats.meteorDamage=(G.stats.meteorDamage||0)+dealt;damageEnemy(e,dealt);
     if(e.hp>0){if(element==='blaze'||p.superblaze>0){e.burn=3+p.superblaze;e.burnDps=6+12*p.superblaze;}
       if(element==='toxic'){e.poisonT=4;e.poisonDps=(e.poisonDps||0)+8;}
       if(element==='frost'){e.slowT=2.5;if(p.superfreeze>0)e.freezeT=1;}
@@ -1218,14 +1231,24 @@ function update(dt){
   if(p.magicstrike>0){p.swordCd-=dt;
     if(p.swordCd<=0&&G.enemies.length){p.swordCd=2.5*Math.pow(0.65,p.instantstrike);
       for(let i=0;i<1+p.twinstrike;i++)spawnSword(p.x,p.y-30,1.2*(1+0.4*p.strikboost),p.pursuit>0);}}
+  // 流星待落更新：警告圈倒數完才落下造成傷害（移動中照常，不打斷基礎直射）
+  for(const m of G.meteors){m.t+=dt;if(m.t>=m.warn&&!m.done){m.done=true;meteorImpact(m);}}
+  G.meteors=G.meteors.filter(m=>!m.done);
+  for(const b of G.blasts)b.t+=dt;
+  G.blasts=G.blasts.filter(b=>b.t<b.life);
   if(p.meteorLv>0){p.meteorCd-=dt;
-    if(p.meteorCd<=0&&G.enemies.length){p.meteorCd=4;
-      const n=1+p.supermeteor;
+    if(p.meteorCd<=0&&G.enemies.length){
+      const sky=p.skyfirerain>0;
+      p.meteorCd=sky?Math.max(4.6,6-0.7*(p.skyfirerain-1)):4; // 天火稻草雨間隔 6→5.3→4.6 秒（A級上限3層）
+      G.stats.meteorWaves=(G.stats.meteorWaves||0)+1;
+      (G.stats.meteorWaveAt=G.stats.meteorWaveAt||[]).push(+G.time.toFixed(2));
+      const n=Math.min(6,(sky?2+p.skyfirerain:1)+p.supermeteor); // 每波顆數上限6，不突破可讀性
+      const targets=p.meteorpursuit>0?[...G.enemies].sort((a,b)=>b.hp-a.hp)
+        :[...G.enemies].sort(()=>Math.random()-0.5);
       for(let i=0;i<n;i++){
-        const t=p.meteorpursuit>0?[...G.enemies].sort((a,b)=>b.hp-a.hp)[0]
-          :G.enemies[Math.floor(Math.random()*G.enemies.length)];
+        const t=targets[i%targets.length];
         if(!t)break;
-        meteorStrike(t.x,t.y,1.2+p.meteorLv*0.4,null);
+        meteorStrike(t.x+(t.vx||0)*0.35,t.y+(t.vy||0)*0.35,1.2+p.meteorLv*0.4,null);
         if(p.meteorpursuit>0&&t.hp>0)meteorStrike(t.x,t.y,(1.2+p.meteorLv*0.4)*0.6,null);
         if(p.chainmeteor>0){const near=G.enemies.filter(e=>!e.dead&&e!==t&&dist2(e.x,e.y,t.x,t.y)<190*190).slice(0,2);
           for(const o of near)meteorStrike(o.x,o.y,(1.2+p.meteorLv*0.4)*0.5,null);}}}}
@@ -1404,7 +1427,7 @@ function update(dt){
 
 function advanceStage(){
   const p=G.player;
-  G.projs=[];G.eprojs=[];G.pickups=[];G.trails=[];joy=null;
+  G.projs=[];G.eprojs=[];G.pickups=[];G.trails=[];G.meteors=[];G.blasts=[];joy=null;
   if(G.room<G.maxRoom){ // 自動進下一房，保留血量/技能/等級
     G.room++;p.x=W/2;p.y=H-145;p.vx=0;p.vy=0;p.ammo=p.maxAmmo;p.reloadT=0;
     spawnRoom(G.room);updateHud();
@@ -1440,6 +1463,7 @@ function cardFitTag(u){ // 真實狀態標籤，不做假推薦：只依已選�
   if(p.hp<p.maxHp*0.4&&/recovery|heart|heal|vamp|shield|invinc/.test(u.id))return L('目前低血適用','Good at low HP');
   if(p.crit>0&&/crit/.test(u.id))return L('配合目前暴擊','Fits your crit');
   if(p.multishot>0&&/split|diag|rear|front/.test(u.id))return L('配合多重彈道','Fits multishot');
+  if(p.meteorLv>0&&/meteor|skyfirerain/.test(u.id))return L('配合目前流星','Fits your meteors');
   return '';}
 function renderLevelCards(){
   $('cards').innerHTML=currentCards.map((u,i)=>{
@@ -1566,8 +1590,8 @@ function endGame(win){
 function startGame(){
   G.chapter=selChapter;G.maxRoom=CHAPTERS[selChapter-1].rooms;G.room=Math.min(selRoom,G.maxRoom);G.kills=0;G.seeds=0;G.time=0;G.revived=false;G.doubled=false;G.seedsSaved=false;
   SAVE.runs++;saveGame();
-  G.player=newPlayer();G.parts=[];G.texts=[];G.gems=[];G.pickups=[];G.allies=[];G.trails=[];
-  G.stats={shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0,chickenHits:0};G.chicken={x:70,y:610,vx:38,dir:1,scared:0};
+  G.player=newPlayer();G.parts=[];G.texts=[];G.gems=[];G.pickups=[];G.allies=[];G.trails=[];G.meteors=[];G.blasts=[];
+  G.stats={shots:0,shotsWhileMoving:0,hits:0,subShots:0,subHits:0,chickenHits:0,meteorWaves:0,meteorCount:0,meteorDamage:0,meteorWaveAt:[]};G.chicken={x:70,y:610,vx:38,dir:1,scared:0};
   ['homePanel','endPanel','deadPanel','levelPanel','dexPanel','shopPanel','weaponPanel'].forEach(id=>$(id).classList.remove('show'));
   G.state='playing';G.autoNextT=0;$('bottomNav').style.display='none';spawnRoom(G.room);updateHud();
 }
@@ -1650,6 +1674,14 @@ function draw(){
       if(horiz){ctx.moveTo(w.x+d,w.y);ctx.lineTo(w.x+d,w.y+w.h);}
       else{ctx.moveTo(w.x,w.y+d);ctx.lineTo(w.x+w.w,w.y+d);}ctx.stroke();}
   }
+  // 流星警告圈（地面層，半透明不遮主角/敵人；內圈收縮=落下倒數，玩家看得懂）
+  for(const m of G.meteors){const k=clamp(m.t/m.warn,0,1);
+    ctx.fillStyle='rgba(255,120,30,.07)';ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*0.62,0,0,6.29);ctx.fill();
+    ctx.strokeStyle='rgba(255,160,60,.85)';ctx.lineWidth=2.5;ctx.setLineDash([8,6]);
+    ctx.beginPath();ctx.ellipse(m.x,m.y,m.r,m.r*0.62,0,0,6.29);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle='rgba(255,220,150,.9)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(m.x,m.y,m.r*(1-k*0.85),m.r*0.62*(1-k*0.85),0,0,6.29);ctx.stroke();
+    ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText('☄️',m.x,m.y-m.r*0.62-4);}
   // 依 y 排序畫敵人/主角
   const actors=[];
   for(const e of G.enemies)actors.push({y:e.y,f:()=>drawEnemy(e)});
@@ -1678,6 +1710,16 @@ function draw(){
        ctx.fillText('🧚',p.x-26+i*14,p.y-56+Math.sin(G.time*5+i)*4);}
    if(p.shieldNow>0){ctx.strokeStyle='rgba(255,233,176,.75)';ctx.lineWidth=2.5;
      ctx.beginPath();ctx.ellipse(p.x,p.y-34,30,42,0,0,6.29);ctx.stroke();}}
+  // 流星落下（最後 0.35 秒斜落火球+尾焰）與爆炸環；仍在 drawDangerTop 之下，敵彈永遠最上層
+  for(const m of G.meteors){const remain=m.warn-m.t;if(remain>0.35)continue;
+    const k=1-remain/0.35,sx=m.x+68*(1-k),sy=m.y-112*(1-k);
+    ctx.strokeStyle='rgba(255,140,40,.75)';ctx.lineWidth=7;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(sx+20*(1-k+0.4),sy-33*(1-k+0.4));ctx.lineTo(sx,sy);ctx.stroke();
+    ctx.fillStyle='#ffb37a';ctx.beginPath();ctx.arc(sx,sy,11,0,6.29);ctx.fill();
+    ctx.fillStyle='#fff3d6';ctx.beginPath();ctx.arc(sx-3,sy-3,4.5,0,6.29);ctx.fill();}
+  for(const b of G.blasts){const k=b.t/b.life;
+    ctx.globalAlpha=(1-k)*0.8;ctx.strokeStyle=b.color;ctx.lineWidth=4*(1-k)+1;
+    ctx.beginPath();ctx.ellipse(b.x,b.y,b.r*(0.35+0.65*k),b.r*0.62*(0.35+0.65*k),0,0,6.29);ctx.stroke();ctx.globalAlpha=1;}
   drawProjs();
   for(const g of G.gems){ctx.fillStyle='#5ee06b';ctx.strokeStyle='#2c7a1e';ctx.lineWidth=1.5;
     ctx.beginPath();ctx.moveTo(g.x,g.y-7);ctx.lineTo(g.x+5,g.y);ctx.lineTo(g.x,g.y+7);ctx.lineTo(g.x-5,g.y);
@@ -2195,7 +2237,7 @@ G.debug={
     for(const k in p)if(typeof p[k]==='number')o[k]=+p[k].toFixed(3);
     o.pickups=G.pickups.length;o.allies=G.allies.length;o.trails=G.trails.length;
     o.enemies=G.enemies.length;o.enemyHp=Math.round(G.enemies.reduce((a,e)=>a+Math.max(0,e.hp),0));
-    o.projs=G.projs.length;o.kills=G.kills;o.seeds=G.seeds;o.state=G.state;return o;},
+    o.projs=G.projs.length;o.meteors=G.meteors.length;o.meteorWaves=G.stats.meteorWaves||0;o.meteorCount=G.stats.meteorCount||0;o.meteorDamage=Math.round(G.stats.meteorDamage||0);o.kills=G.kills;o.seeds=G.seeds;o.state=G.state;return o;},
   tick:(sec)=>{const steps=Math.round(sec/0.05);
     for(let i=0;i<steps&&G.state==='playing';i++)update(0.05);
     return G.debug.snapshot();},
@@ -2209,10 +2251,10 @@ const STRONG_CAP_PER_RUN=3; // 每局破格+S級合計最多選3次
 function tierOf(id){const i=UPGRADES.findIndex(u=>u.id===id);
   if(i<3)return{label:'破格',color:'#ff3b30',weight:2,cap:1,strong:true};
   if(i<11)return{label:'S 級',color:'#ffd94d',weight:5,cap:2,strong:true};
-  if(i<43)return{label:'A 級',color:'#c9a7ff',weight:12,cap:3};
-  if(i<75)return{label:'B 級',color:'#5ee06b',weight:20,cap:4};
-  if(i<85)return{label:'C 級',color:'#7ab8ff',weight:30,cap:5};
-  if(i<94)return{label:'D 級',color:'#a88f7a',weight:40,cap:6};
+  if(i<44)return{label:'A 級',color:'#c9a7ff',weight:12,cap:3};
+  if(i<76)return{label:'B 級',color:'#5ee06b',weight:20,cap:4};
+  if(i<86)return{label:'C 級',color:'#7ab8ff',weight:30,cap:5};
+  if(i<95)return{label:'D 級',color:'#a88f7a',weight:40,cap:6};
   return{label:'情境',color:'#ff9db0',weight:15,cap:3};}
 function strongPicks(){let n=0;
   for(const[id,lv]of Object.entries(G.player.upgrades))if(tierOf(id).strong)n+=lv;
@@ -2236,7 +2278,7 @@ function drawCards(){
   return pool;
 }
 function renderDex(){
-  const tiers=[['破格',0,3],['S 級',3,11],['A 級',11,43],['B 級',43,75],['C 級',75,85],['D 級',85,94],['情境',94,101]];
+  const tiers=[['破格',0,3],['S 級',3,11],['A 級',11,44],['B 級',44,76],['C 級',76,86],['D 級',86,95],['情境',95,102]];
   $('dexList').innerHTML=tiers.map(([label,a,b])=>{
     const t=tierOf(UPGRADES[a].id);
     return `<div class="dexTier" style="color:${t.color}">${tierLabel(label)} (${b-a}) · ${L('權重','Weight')} ${t.weight} · ${L('每局上限','Run cap')}×${t.cap}${t.strong?L(' · 強技能',' · Power skill'):''}</div>`+
