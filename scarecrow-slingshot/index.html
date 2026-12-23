@@ -155,13 +155,99 @@
   .wActions{display:flex;gap:8px;width:100%;margin-top:10px}
   .wActions .buyBtn{margin-top:0;flex:1;font-size:12.5px;white-space:nowrap;padding:7px 2px}
   #wrap:has(#shopPanel.show) #langBtn,#wrap:has(#weaponPanel.show) #langBtn{top:calc(10px + var(--safeT));bottom:auto;right:14px}
-  @media (prefers-reduced-motion:reduce){.card{animation:none}#roomBanner{transition:none}}
+
+  /* ===== 2026-12-23 介面質感提升（原生 CSS，原創血月農場風；手法借鑑公開 UI 工具的動態背景/微互動概念，不抄碼不抄素材） ===== */
+  #ambient{position:absolute;inset:0;z-index:11;overflow:hidden;pointer-events:none;opacity:1;transition:opacity .35s}
+  #wrap:not(:has(.panel.show)) #ambient{opacity:0;visibility:hidden} /* 戰鬥中關閉背景特效，FPS 不受影響 */
+  #ambient .moon{position:absolute;top:150px;right:-58px;width:112px;height:112px;opacity:.42;border-radius:50%;
+    background:radial-gradient(circle at 42% 40%,#ff9a86cc,#c8102e99 46%,#6e0a1055 72%,transparent 74%);
+    filter:blur(1px);animation:moonBreath 5.2s ease-in-out infinite}
+  #ambient .moonHalo{position:absolute;top:112px;right:-96px;width:188px;height:188px;opacity:.45;border-radius:50%;
+    background:radial-gradient(circle,#c8102e55,#c8102e18 55%,transparent 70%);animation:moonBreath 5.2s ease-in-out infinite reverse}
+  @keyframes moonBreath{0%,100%{transform:scale(1);opacity:.82}50%{transform:scale(1.07);opacity:1}}
+  #ambient .fog{position:absolute;left:-40%;width:180%;height:120px;border-radius:50%;filter:blur(26px);
+    background:radial-gradient(ellipse,#8a4a3a33,#0000 70%)}
+  #ambient .fog1{bottom:16%;animation:fogDrift 17s ease-in-out infinite alternate}
+  #ambient .fog2{bottom:2%;height:150px;animation:fogDrift 23s ease-in-out infinite alternate-reverse}
+  @keyframes fogDrift{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
+  #ambient .ember{position:absolute;bottom:-8px;border-radius:50%;background:#ffb35c;
+    box-shadow:0 0 6px 2px #ff7a2e88;animation:emberRise linear infinite;opacity:0}
+  @keyframes emberRise{0%{transform:translate(0,0) scale(1);opacity:0}12%{opacity:.95}
+    60%{opacity:.7}100%{transform:translate(var(--sway,20px),-88vh) scale(.35);opacity:0}}
+  /* 面板半透，讓血月/霧/餘燼透出；文字區仍有實底卡片保可讀 */
+  .panel{background:radial-gradient(ellipse at 50% 24%,#2a0a0ef2,#070304fa 74%)}
+  .panel.fxEnter{animation:panelIn .34s cubic-bezier(.2,1.2,.3,1) both}
+  @keyframes panelIn{from{opacity:0;transform:translateY(14px) scale(.992)}to{opacity:1;transform:none}}
+  /* 標題漸層流光 */
+  #gameTitle{background:linear-gradient(100deg,#fff3e0 15%,#ffd94d 38%,#ff9a86 52%,#fff3e0 75%);
+    background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:titleFlow 4.6s ease-in-out infinite;text-shadow:none;filter:drop-shadow(0 0 16px #c8102e77) drop-shadow(0 3px 0 #4a0a0e)}
+  @keyframes titleFlow{0%,100%{background-position:0% 0}50%{background-position:100% 0}}
+  #heroBadge{animation:heroFloat 3.4s ease-in-out infinite}
+  @keyframes heroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  /* 全域按鈕微互動 */
+  button{transition:transform .13s cubic-bezier(.2,1.6,.4,1),filter .13s,box-shadow .2s}
+  button:active{transform:scale(.955);filter:brightness(1.28)}
+  button:disabled:active{transform:none;filter:none}
+  .btn:active{transform:translateY(3px) scale(.98)}
+  /* 開始鈕：呼吸光＋流光掃過 */
+  #startBtn{overflow:hidden;animation:startBreath 2.6s ease-in-out infinite}
+  #startBtn::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;pointer-events:none;
+    background:linear-gradient(100deg,transparent,#ffffff55,transparent);transform:skewX(-18deg);
+    animation:startShine 3.1s ease-in-out infinite}
+  @keyframes startBreath{0%,100%{box-shadow:0 4px 0 #2a0407,0 0 14px #c8102e55}50%{box-shadow:0 4px 0 #2a0407,0 0 34px #ff5040aa}}
+  @keyframes startShine{0%,55%{left:-70%}88%,100%{left:130%}}
+  /* 卡片質感：漸層邊框＋入場交錯＋按下回饋 */
+  .shopCard,.wCard,.dexItem,.chapterCard,.equipHero,.feat,.stat{position:relative}
+  .shopCard{background:linear-gradient(160deg,#2e1218,#120607 62%) padding-box,
+    linear-gradient(150deg,#ff7a6a,#8a1a20 45%,#3a0d10) border-box;border:1px solid transparent;
+    box-shadow:0 8px 22px #000b,inset 0 1px 0 #ffffff1f}
+  .shopCard .big,.wCard .big{filter:drop-shadow(0 4px 10px #c8102e66)}
+  .shopGrid .shopCard,.wGrid .wCard{animation:cardPop .42s cubic-bezier(.2,1.45,.4,1) both}
+  .shopGrid .shopCard:nth-child(2),.wGrid .wCard:nth-child(2){animation-delay:.05s}
+  .shopGrid .shopCard:nth-child(3),.wGrid .wCard:nth-child(3){animation-delay:.1s}
+  .shopGrid .shopCard:nth-child(4),.wGrid .wCard:nth-child(4){animation-delay:.15s}
+  .shopGrid .shopCard:nth-child(5),.wGrid .wCard:nth-child(5){animation-delay:.2s}
+  .shopGrid .shopCard:nth-child(6),.wGrid .wCard:nth-child(6){animation-delay:.25s}
+  @keyframes cardPop{from{opacity:0;transform:translateY(16px) scale(.95)}to{opacity:1;transform:none}}
+  .wCard{box-shadow:0 6px 18px #000a,0 0 14px -4px var(--rc,#8a1a20)}
+  .wCard.sel{box-shadow:0 0 0 2px #ffe9b0,0 0 22px -2px var(--rc,#ffe9b0),0 8px 20px #000c;transform:translateY(-2px)}
+  .equipHero{box-shadow:0 10px 28px #000c,0 0 30px -8px var(--rc,#c8102e)}
+  .equipHero .big{animation:heroFloat 3.4s ease-in-out infinite}
+  .dexItem{background:linear-gradient(160deg,#1e0d10,#120607);box-shadow:inset 0 1px 0 #ffffff14}
+  .chapterCard{background:linear-gradient(160deg,#331016,#120607 65%) padding-box,
+    linear-gradient(150deg,#ff5040,#8a1a20 50%,#3a0d10) border-box;border:1px solid transparent;
+    box-shadow:0 12px 30px #000d,0 0 26px -10px #c8102e}
+  .chBtn.sel{box-shadow:0 0 16px -2px #ff504088,inset 0 1px 0 #ffffff33}
+  .res{box-shadow:inset 0 1px 0 #ffffff1c,0 4px 12px #0009}
+  .res.fxPop{animation:resPop .45s cubic-bezier(.2,1.8,.4,1)}
+  @keyframes resPop{0%{transform:scale(1)}35%{transform:scale(1.13);filter:brightness(1.5)}100%{transform:scale(1)}}
+  /* 底部導覽選中微動畫 */
+  #bottomNav button b{transition:transform .2s cubic-bezier(.2,1.8,.4,1)}
+  #bottomNav button.sel b{transform:translateY(-2px) scale(1.14)}
+  #bottomNav button.sel{box-shadow:inset 0 0 0 1px #c22e3e,0 0 16px -4px #ff5040}
+  /* 升級卡稀有度光效＋選中回饋 */
+  .card{box-shadow:0 6px 18px #000c,0 0 18px -6px var(--tier,#c8102e),inset 0 1px 0 #ffffff1c;
+    background:linear-gradient(160deg,#261016,#120607 65%)}
+  .card .ico{box-shadow:0 0 14px -4px var(--tier,#c8102e)}
+  .card.fxPicked{transform:scale(1.035);filter:brightness(1.45);box-shadow:0 0 0 2px var(--tier,#ffe9b0),0 0 30px -2px var(--tier,#ff5040)}
+  /* 結算數字 */
+  .stat{background:linear-gradient(160deg,#241016,#120607);box-shadow:inset 0 1px 0 #ffffff18,0 6px 16px #000a}
+  .stat b{font-variant-numeric:tabular-nums;text-shadow:0 0 12px #c8102e66}
+  #shareCanvas{box-shadow:0 10px 28px #000d,0 0 24px -8px #d9b77e}
+  @media (prefers-reduced-motion:reduce){
+    #ambient .moon,#ambient .moonHalo,#ambient .fog,#ambient .ember,#gameTitle,#heroBadge,
+    #startBtn,#startBtn::after,.equipHero .big,.card,.shopGrid .shopCard,.wGrid .wCard,
+    .panel.fxEnter,.res.fxPop{animation:none!important}
+    button,#roomBanner{transition:none}
+  }
 </style>
 </head>
 <body>
 <div id="wrap">
   <canvas id="cv" width="390" height="844"></canvas>
-
+  <div id="ambient" aria-hidden="true"><div class="moonHalo"></div><div class="moon"></div><div class="fog fog1"></div><div class="fog fog2"></div></div>
+  
   <div id="hud">
     <div id="hudRow">
       <span class="pill" id="roomPill">🗺️ 第1章 血月農場</span>
@@ -379,8 +465,8 @@ const G={
 };
 const CHAPTERS=[
  {name:'血月農場',boss:'惡魔王',rooms:25,hpMul:1,spdMul:1,seedMul:1},
- {name:'枯骨荒原',boss:'骷髏魔王',rooms:25,hpMul:1.7,spdMul:1.08,seedMul:1.6},
- {name:'惡魔巢穴',boss:'地獄魔君',rooms:25,hpMul:2.6,spdMul:1.16,seedMul:2.4}];
+ {name:'枯骨荒原',boss:'骷髏魔王',rooms:25,hpMul:1.9,spdMul:1.08,seedMul:1.6},
+ {name:'惡魔巢穴',boss:'地獄魔君',rooms:25,hpMul:3.25,spdMul:1.16,seedMul:2.4}];
 const SAVE_KEY='scarecrow-save-v1';
 let SAVE={unlockedChapter:1,progress:{1:1},cleared:[],totalSeeds:0,runs:0,gems:120,scrolls:3,pity:0,lastFreeChest:'',cosmetic:'',weapons:{twig:{copies:1,lv:1,tier:0}},equipped:'twig',best:{kills:0,room:0,seeds:0,accuracy:0}};
 try{const raw=localStorage.getItem(SAVE_KEY);if(raw){const d=JSON.parse(raw);SAVE={...SAVE,...d,weapons:{...SAVE.weapons,...(d.weapons||{})}};}}catch(e){}
@@ -473,7 +559,7 @@ function renderWeapons(){
   const w=weaponById(selWeapon),st=weaponState(w.id),s=weaponStats(w),owned=st.copies>0;
   const upCost=100*st.lv,canUp=owned&&SAVE.totalSeeds>=upCost&&SAVE.scrolls>=1;
   const canFuse=owned&&st.copies>=3&&st.tier<4;
-  el.innerHTML=`<div class="equipHero" style="border-color:${RARITY[Math.min(4,w.rarity+st.tier)].color}"><div class="big">${w.ico}</div><b>${weaponName(w)} ${st.tier?'+'+st.tier:''}</b>
+  el.innerHTML=`<div class="equipHero" style="border-color:${RARITY[Math.min(4,w.rarity+st.tier)].color};--rc:${RARITY[Math.min(4,w.rarity+st.tier)].color}"><div class="big">${w.ico}</div><b>${weaponName(w)} ${st.tier?'+'+st.tier:''}</b>
     <span style="color:${RARITY[Math.min(4,w.rarity+st.tier)].color};font-weight:900">${L(RARITY[Math.min(4,w.rarity+st.tier)].zh,RARITY[Math.min(4,w.rarity+st.tier)].en)} · Lv.${st.lv} · ${L('持有','Owned')} ×${st.copies}${SAVE.equipped===w.id?L(' · ✅ 裝備中',' · ✅ Equipped'):''}</span>
     <span>${L(w.descZh,w.descEn)}<br>${L('傷害','DMG')} +${s.dmg} · ${L('射速','Rate')} +${Math.round(s.rate*100)}% · ${L('生命','HP')} +${s.hp} · ${L('暴擊','Crit')} ${Math.round(s.crit*100)}% · Boss +${Math.round(s.boss*100)}%</span></div>
     <div class="wActions">
@@ -482,7 +568,7 @@ function renderWeapons(){
       <button class="buyBtn" id="wFuse" ${canFuse?'':'disabled'}>${L('合成','Fuse')} ×3→+${st.tier+1}</button></div>
     <div class="zoneTitle">${L('🎯 武器庫（點選查看）','🎯 Arsenal (tap to view)')}</div>
     <div class="wGrid">${WEAPONS.map(x=>{const xs=weaponState(x.id),r=RARITY[Math.min(4,x.rarity+xs.tier)];
-      return `<button class="wCard ${x.id===selWeapon?'sel':''} ${xs.copies?'':'lock'}" data-weapon="${x.id}" style="border-color:${r.color}"><div class="big">${x.ico}</div><b>${weaponName(x)}${xs.tier?' +'+xs.tier:''}</b><span style="color:${r.color};font-weight:900">${L(r.zh,r.en)} Lv.${xs.lv}</span><span>${xs.copies?L('持有 ×','Owned ×')+xs.copies:L('未擁有','Locked')}${SAVE.equipped===x.id?' ✅':''}</span></button>`;}).join('')}</div>
+      return `<button class="wCard ${x.id===selWeapon?'sel':''} ${xs.copies?'':'lock'}" data-weapon="${x.id}" style="border-color:${r.color};--rc:${r.color}"><div class="big">${x.ico}</div><b>${weaponName(x)}${xs.tier?' +'+xs.tier:''}</b><span style="color:${r.color};font-weight:900">${L(r.zh,r.en)} Lv.${xs.lv}</span><span>${xs.copies?L('持有 ×','Owned ×')+xs.copies:L('未擁有','Locked')}${SAVE.equipped===x.id?' ✅':''}</span></button>`;}).join('')}</div>
     <div class="odds">${L('升級：耗葵花籽＋卷軸，每級屬性+8%。合成：同武器3把升一階（屬性+35%），最高+4。裝備效果開局直接生效。','Upgrade: seeds + scroll, +8% stats/level. Fuse 3 copies for +1 tier (+35%), max +4. Equipped stats apply at run start.')}</div>`;
   el.querySelectorAll('[data-weapon]').forEach(b=>b.onclick=()=>{selWeapon=b.dataset.weapon;renderWeapons();});
   const eq=$('wEquip');if(eq)eq.onclick=()=>{SAVE.equipped=w.id;saveGame();renderWeapons();shopSay(L(`✅ 已裝備 ${w.zh}`,'✅ Equipped '+w.en));};
@@ -623,7 +709,7 @@ const UPGRADES=[
  // 情境7
  {id:'energybeam',ico:'🔆',name:'能量光束',desc:'每 4 秒射出光束，貫穿直線上的敵人',apply:p=>{p.energybeam++;}},
  {id:'giantarrow',ico:'🪨',name:'巨型飛石',desc:'彈體 +80%、擊退 +200%、傷害 +20%，射速 -15%',apply:p=>{p.giantarrow++;p.dmg*=1.2;p.fireRate*=0.85;}},
- {id:'diag',ico:'↗️',name:'斜向飛石',desc:'彈道：左右斜向各射 1 發（60% 傷害）',apply:p=>{p.diag++;}},
+ {id:'diag',ico:'↗️',name:'斜向飛石',desc:'彈道：左右斜向各射 1 發（65% 傷害）；有鷹眼追蹤時斜射會轉彎打同一目標',apply:p=>{p.diag++;}},
  {id:'fierypath',ico:'👣',name:'火焰足跡',desc:'移動時留下火焰，踩到的敵人持續燃燒',apply:p=>{p.fierypath++;}},
  {id:'weaponenchant',ico:'🪄',name:'武器附魔',desc:'每發隨機附魔：燃燒/中毒/雷電/霜凍其一',apply:p=>{p.weaponenchant++;}},
  {id:'energyring',ico:'💫',name:'能量環',desc:'每 5 秒能量環擴散，傷害身邊敵人',apply:p=>{p.energyring++;}},
@@ -730,7 +816,7 @@ rear:['Rear Stone','Ballistic: also shoot backward at 70% damage'],
 wounded:['Wounded Warrior','Each hit taken grants +8% damage, up to 5 stacks'],
 energybeam:['Energy Beam','Every 4s, fire a beam through enemies in a line'],
 giantarrow:['Giant Stone','Projectile size +80%, knockback +200%, damage +20%, fire rate -15%'],
-diag:['Diagonal Stones','Ballistic: fire 1 stone diagonally to each side at 60% damage'],
+diag:['Diagonal Stones','Ballistic: 1 stone diagonally to each side at 65% damage; with Eagle-Eye Tracking they curve onto the same target'],
 fierypath:['Fiery Trail','Moving leaves flames that burn enemies'],
 weaponenchant:['Weapon Enchant','Each shot randomly gains burn, poison, lightning or frost'],
 energyring:['Energy Ring','Every 5s, an energy ring damages nearby enemies'],
@@ -748,14 +834,15 @@ function makeTraps(room){
   // 固定版型輪替，避開鐵門(上方中央)與玩家出生點(下方中央)
   const pat=(room+G.chapter)%3;
   const walls=[],traps=[];
-  if(room>=2){ // 石牆
+  const tOff=G.chapter===1?1:0; // 第1章陷阱延後1房，前段先學移動射擊
+  if(room>=2+tOff){ // 石牆
     if(pat===0){walls.push({x:52,y:360,w:86,h:22},{x:252,y:520,w:86,h:22});}
     else if(pat===1){walls.push({x:150,y:300,w:22,h:96},{x:218,y:500,w:22,h:96});}
     else{walls.push({x:40,y:470,w:22,h:96},{x:328,y:330,w:22,h:96},{x:152,y:560,w:86,h:22});}
   }
-  if(room>=3)traps.push({kind:'spike',x:pat===0?300:84,y:pat===0?640:600,r:34,t:0,cd:0});
-  if(room>=4)traps.push({kind:'flame',x:pat===1?92:300,y:pat===1?430:300,r:36,t:0,cd:0});
-  if(room>=5)traps.push({kind:'poison',x:pat===2?300:92,y:pat===2?620:250,r:40,t:0,cd:0});
+  if(room>=3+tOff)traps.push({kind:'spike',x:pat===0?300:84,y:pat===0?640:600,r:34,t:0,cd:0});
+  if(room>=4+tOff)traps.push({kind:'flame',x:pat===1?92:300,y:pat===1?430:300,r:36,t:0,cd:0});
+  if(room>=5+tOff)traps.push({kind:'poison',x:pat===2?300:92,y:pat===2?620:250,r:40,t:0,cd:0});
   if(room===G.maxRoom){walls.length=0;walls.push({x:36,y:430,w:22,h:110},{x:332,y:430,w:22,h:110});}
   G.walls=walls;G.traps=traps;
 }
@@ -785,23 +872,27 @@ function trapAt(x,y){
 function spawnRoom(room){
   G.enemies=[];G.projs=[];G.eprojs=[];G.meteors=[];G.blasts=[];G.gateOpen=false;makeTraps(room);
   const ch=CHAPTERS[G.chapter-1];
-  const scale=(1+(room-1)*0.07)*ch.hpMul; // 血量隨房間+章節成長
+  // 難度曲線（2026-12-23 前段鬆綁）：血量 0.82 起步每房+0.055 平滑爬升（舊 1.0 起每房+0.07）；
+  // 速度 0.89 起步爬到第15房 1.06；前6房敵人傷害 8~9 折。第2/3章靠 hpMul 補回後段挑戰。
+  const scale=(0.82+(room-1)*0.055)*ch.hpMul;
+  const spdScale=(0.88+Math.min(room,15)*0.012)*ch.spdMul;
+  const dmgScale=room<=3?0.8:room<=6?0.9:1;
   const add=(type,x,y)=>{const b=ETYPES[type];
-    G.enemies.push({type,x,y,r:b.r,hp:b.hp*scale,maxHp:b.hp*scale,speed:b.speed*ch.spdMul*rand(.9,1.1),
-      dmg:b.dmg,xp:b.xp,seed:Math.round(b.seed*ch.seedMul),t:rand(0,9),state:'chase',stateT:0,vx:0,vy:0,
+    G.enemies.push({type,x,y,r:b.r,hp:b.hp*scale,maxHp:b.hp*scale,speed:b.speed*spdScale*rand(.9,1.1),
+      dmg:Math.round(b.dmg*dmgScale),xp:b.xp,seed:Math.round(b.seed*ch.seedMul),t:rand(0,9),state:'chase',stateT:0,vx:0,vy:0,
       burn:0,burnDps:0,shootCd:rand(1.2,2.4),flash:0,seedPhase:rand(0,6),spawnT:0,hitT:0});};
   if(room===G.maxRoom){
     add('boss',W/2,262);
     banner('👹 '+chapterBoss(ch)+L(' 來了！',' has arrived!'));$('bossName').textContent='👹 '+chapterBoss(ch);
   }else{
-    const n=room<=3?2+room:Math.min(3+room,14); // 新手前3房畫面乾淨(3/4/5隻)逐步加壓；後段封頂14靠血量/速度
+    const n=room<=5?2+room:Math.min(2+room,13); // 前5房 3/4/5/6/7 隻平滑加壓（舊第4房就7隻、封頂14）
     for(let i=0;i<n;i++){
       let type='ghost';
       const roll=Math.random();
-      if(room>=2&&roll<0.34)type='skeleton';
-      if(room>=3&&roll>=0.34&&roll<0.58)type='demon';
-      if(i===0&&room>=2)type='skeleton';
-      if(i===1&&room>=3)type='demon';
+      if(room>=2&&roll<(room<=3?0.2:0.34))type='skeleton'; // 骷髏坦前段少一點
+      if(room>=3&&roll>=0.34&&roll<(room<=4?0.48:0.58))type='demon'; // 惡魔遠程前段少一點
+      if(i===0&&room>=3)type='skeleton';
+      if(i===1&&room>=4)type='demon';
       let ex=rand(36,W-36),ey=rand(236,505);for(let k=0;k<8&&inWall(ex,ey,20);k++){ex=rand(36,W-36);ey=rand(236,505);}add(type,ex,ey);
     }
     if(room===1)banner(isEN()?`🗺️ Chapter ${G.chapter} · ${chapterName(ch)}`:'🗺️ 第'+G.chapter+'章 '+ch.name); // 只顯示大關卡，小關卡不跳字
@@ -942,15 +1033,15 @@ function fire(){
       kind:(p.blaze>0||p.superblaze>0)?'blaze':'stone'});
     fired++;
   }
-  // 斜向/側向/背向副彈道（直射不追蹤，gen=2 不分裂）
+  // 斜向/背向副彈道（gen=2 不分裂；基礎直射不追蹤，有鷹眼追蹤副技能時斜射才轉彎收束打同一目標）
   if(fired&&(p.diag||p.rear||p.lightwing)){
     const t0=nearestEnemy(p,null);const sx=p.x+10*p.face,sy=p.y-27;
     let baseA=-Math.PI/2;
     if(t0)baseA=Math.atan2(t0.y-sy,t0.x-sx);
     const extras=[];
-    for(let i=0;i<p.diag;i++){extras.push(baseA-0.6);extras.push(baseA+0.6);}
+    for(let i=0;i<p.diag;i++){extras.push(baseA-0.5);extras.push(baseA+0.5);} // 斜射±0.5rad(約29°)，無追蹤打兩側清怪
     for(let i=0;i<p.rear;i++)extras.push(baseA+Math.PI);
-    for(const a of extras)G.projs.push({sx,sy,x:sx,y:sy,px:sx,py:sy,vx:Math.cos(a)*625,vy:Math.sin(a)*625,spd:625,homing:false,gen:2,tx:sx,ty:sy,t:0,life:1.1,target:null,dmg:p.dmg*0.65,pierceLeft:p.pierce,ricoLeft:0,bounceLeft:p.bounce,hitSet:new Set(),kind:'stone'});
+    for(const a of extras)G.projs.push({sx,sy,x:sx,y:sy,px:sx,py:sy,vx:Math.cos(a)*625,vy:Math.sin(a)*625,spd:625,homing:p.tracking>0,gen:2,tx:sx,ty:sy,t:0,life:1.1,target:t0,dmg:p.dmg*0.65,pierceLeft:p.pierce,ricoLeft:0,bounceLeft:p.bounce,hitSet:new Set(),kind:'stone'});
   }
   if(fired&&p.lightwing>0){const t=nearestEnemy(p,null);
     if(t)for(let i=0;i<p.lightwing;i++){const sx=p.x+10*p.face,sy=p.y-27;
@@ -1430,12 +1521,14 @@ function cardFitTag(u){ // 真實狀態標籤，不做假推薦：只依已選�
   if(p.hp<p.maxHp*0.4&&/recovery|heart|heal|vamp|shield|invinc/.test(u.id))return L('目前低血適用','Good at low HP');
   if(p.crit>0&&/crit/.test(u.id))return L('配合目前暴擊','Fits your crit');
   if(p.multishot>0&&/split|diag|rear|front/.test(u.id))return L('配合多重彈道','Fits multishot');
+  if(u.id==='tracking'&&(p.diag>0||p.rear>0||p.multishot>0||p.front>0))return L('帶多發彈道收束命中','Curves extra stones on target');
+  if(p.tracking>0&&/diag|rear/.test(u.id))return L('追蹤會帶斜射命中','Tracking guides these on target');
   if(p.meteorLv>0&&/meteor|skyfirerain/.test(u.id))return L('配合目前流星','Fits your meteors');
   return '';}
 function renderLevelCards(){
   $('cards').innerHTML=currentCards.map((u,i)=>{
     const lv=G.player.upgrades[u.id]||0,t=tierOf(u.id),fit=cardFitTag(u);
-    return `<div class="card" data-i="${i}" style="border-left-color:${t.color}"><div class="ico">${u.ico}</div>
+    return `<div class="card" data-i="${i}" style="border-left-color:${t.color};--tier:${t.color}"><div class="ico">${u.ico}</div>
       <div><span class="tier" style="color:${t.color}">${tierLabel(t.label)} · ${L('上限','Cap')}×${t.cap}${fit?' · '+fit:''}</span><b>${skillName(u)} ${lv?`<span class="lv">${L('已選','Picked')} ×${lv}</span>`:''}</b><span>${skillDesc(u)}</span></div></div>`;}).join('');
   document.querySelectorAll('#cards .card').forEach(c=>c.onclick=()=>pickUpgrade(+c.dataset.i));
 }
@@ -2234,10 +2327,14 @@ function drawCards(){
   if(eligible.length<3)eligible=UPGRADES.filter(u=>(p.upgrades[u.id]||0)<tierOf(u.id).cap);
   if(eligible.length<3)eligible=[...UPGRADES];
   const pool=[];
+  const weightOf=u=>{let w=tierOf(u.id).weight; // 流派組合：先補命中方式，數量才算真的加上去
+    if(u.id==='tracking'&&(p.diag>0||p.rear>0||p.multishot>0||p.front>0))w*=4;
+    if(p.tracking>0&&/diag|rear/.test(u.id))w*=2;
+    return w;};
   while(pool.length<3&&eligible.length){
-    const total=eligible.reduce((a,u)=>a+tierOf(u.id).weight,0);
+    const total=eligible.reduce((a,u)=>a+weightOf(u),0);
     let r=Math.random()*total,pick=eligible[eligible.length-1];
-    for(const u of eligible){r-=tierOf(u.id).weight;if(r<=0){pick=u;break;}}
+    for(const u of eligible){r-=weightOf(u);if(r<=0){pick=u;break;}}
     pool.push(pick);eligible=eligible.filter(u=>u!==pick);
   }
   return pool;
@@ -2270,6 +2367,47 @@ $('navHome').onclick=()=>navTo('home');
 $('navChapter').onclick=()=>navTo('chapter');
 $('navDex').onclick=()=>navTo('dex');
 $('langBtn').onclick=()=>{LANG=isEN()?'zh':'en';try{localStorage.setItem(LANG_KEY,LANG);}catch(e){}applyLanguage();};
+
+// ===== 2026-12-23 介面質感：餘燼粒子/貨幣跳字/結算計數/分頁過場（純視覺，不改玩法數值） =====
+(function(){
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 餘燼粒子封頂 26 顆，戰鬥中 #ambient 由 CSS 隱藏不耗效能
+  const amb=$('ambient');
+  if(amb&&!reduced){for(let i=0;i<26;i++){const e=document.createElement('span');e.className='ember';
+    const sz=(2+Math.random()*3.2).toFixed(1);
+    e.style.cssText=`left:${(Math.random()*100).toFixed(1)}%;width:${sz}px;height:${sz}px;`+
+      `--sway:${Math.round(-34+Math.random()*68)}px;animation-duration:${(6+Math.random()*7).toFixed(1)}s;`+
+      `animation-delay:${(-Math.random()*12).toFixed(1)}s`;
+    amb.appendChild(e);}}
+  // 貨幣增減：數字滾動＋膠囊彈跳（只在數值真的變了時）
+  const prev={};let walletInit=false;
+  const _walletSync=walletSync;
+  walletSync=function(){_walletSync();
+    const cur={seeds:SAVE.totalSeeds,gems:SAVE.gems,scrolls:SAVE.scrolls};
+    if(walletInit&&!reduced){for(const k in cur){if(prev[k]!==undefined&&prev[k]!==cur[k]){
+      const ids={seeds:['resSeeds','shopSeeds','wSeeds'],gems:['resGems','shopGems','wGems'],scrolls:['shopScrolls','wScrolls']}[k];
+      ids.forEach(id=>{const el=$(id);if(!el)return;
+        const from=prev[k],to=cur[k],t0=performance.now();
+        (function tick(t){const q=Math.min(1,(t-t0)/480),e=1-Math.pow(1-q,3);
+          el.textContent=Math.round(from+(to-from)*e);if(q<1)requestAnimationFrame(tick);})(t0);
+        const box=el.closest('.res');if(box){box.classList.remove('fxPop');void box.offsetWidth;box.classList.add('fxPop');}});}}}
+    Object.assign(prev,cur);walletInit=true;};
+  // 結算數字計數動畫（分享卡繪製不變）
+  const _fillEnd=fillEnd;
+  fillEnd=function(){_fillEnd();if(reduced)return;
+    [['stKill',G.kills,''],['stLv',G.player.lv,''],['stSeed',G.seeds,G.doubled?L('（已翻倍）',' (doubled)'):'']]
+    .forEach(([id,to,suf])=>{const el=$(id);if(!el||!to)return;const t0=performance.now();
+      (function tick(t){const q=Math.min(1,(t-t0)/750),e=1-Math.pow(1-q,3);
+        el.textContent=Math.round(to*e)+suf;if(q<1)requestAnimationFrame(tick);})(t0);});};
+  // 分頁切換淡入過場
+  const _navTo=navTo;
+  navTo=function(which){_navTo(which);if(reduced)return;
+    const id={home:'homePanel',chapter:'homePanel',dex:'dexPanel',shop:'shopPanel',weapon:'weaponPanel'}[which];
+    const el=$(id);if(el){el.classList.remove('fxEnter');void el.offsetWidth;el.classList.add('fxEnter');}};
+  // 升級卡選中即時回饋（不延遲原本選卡流程）
+  document.addEventListener('click',e=>{const c=e.target.closest('#cards .card');
+    if(c)c.classList.add('fxPicked');},true);
+})();
 applyLanguage();
 </script>
 </body>
