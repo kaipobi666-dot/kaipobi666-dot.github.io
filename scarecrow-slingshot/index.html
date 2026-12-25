@@ -245,7 +245,8 @@
 </head>
 <body>
 <div id="wrap">
-  <canvas id="cv" width="390" height="844"></canvas>
+  <canvas id="cv3d" width="390" height="844" style="z-index:0"></canvas>
+  <canvas id="cv" width="390" height="844" style="z-index:1"></canvas>
   <div id="ambient" aria-hidden="true"><div class="moonHalo"></div><div class="moon"></div><div class="fog fog1"></div><div class="fog fog2"></div></div>
   
   <div id="hud">
@@ -288,7 +289,7 @@
       🚪 <b>一章打到底</b> · 章末 Boss · 死掉重打本章<br>
       🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位
     </div>
-    <div class="tag" id="prototypeNote">程式手繪美術 · 廣告佔位 · 無內購</div>
+    <div class="tag" id="prototypeNote">融合版3D戰鬥 · 廣告佔位 · 無內購</div>
   </div>
 
   <!-- 技能圖鑑 -->
@@ -373,7 +374,7 @@
 <script>
 "use strict";
 const W=390,H=844;
-const cv=document.getElementById('cv'),ctx=cv.getContext('2d',{alpha:false});
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'); // 融合版：2D畫布透明，戰鬥場景由3D畫布呈現
 let quality=1,frameEma=20; // 先中畫質，幀時夠快自動升回高畫質 // 0高 1中 2低，依幀時自動降霧/粒子
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -421,7 +422,7 @@ function applyLanguage(){
   setHTML('featBox',
    '🎯 <b>移動中自動射擊</b> · 直射預判怪物走位<br>🪨 彈藥 <b>12 發</b>自動換彈 · 升級三選一 <b>102 技能</b>（破格/S 低機率）<br>🚪 <b>一章打到底</b> · 章末 Boss · 死掉重打本章<br>🧱 石牆擋彈 · 地刺/火焰/毒沼小心走位',
    '🎯 <b>Shoot while moving</b> · stones lead moving enemies<br>🪨 <b>12 shots</b>, auto-reload · pick 1 of 3 from <b>102 skills</b><br>🚪 <b>One chapter, start to finish</b> · boss at the end · death restarts the chapter<br>🧱 Dodge walls, spikes, fire and poison pools');
-  setText('prototypeNote','程式手繪美術 · 商城規劃佔位 · 無真實內購','Code-drawn art · shop is a placeholder · no real IAP');
+  setText('prototypeNote','融合版：3D戰鬥場景 · 商城規劃佔位 · 無真實內購','Fused 3D battle · shop is a placeholder · no real IAP');
   setText('dexTitle','🌾 技能圖鑑（102）','🌾 Skill Index (102)');
   setText('dexIntro','弓箭傳說技能機制對照＋原創流星大招 · 原創命名 · 強技能低機率 · 每局上限','102 original-named skills · rare power picks · per-run caps');
   setText('navHomeLabel','守田','Farm');
@@ -1695,17 +1696,18 @@ function updateBossBar(){
 
 // ================= 繪圖（全部程式手繪，無原作美術） =================
 function draw(){
+  ctx.clearRect(0,0,W,H);
   ctx.save();
   if(G.shake>0)ctx.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
-  drawField();drawGate();
+  const fused3d=!!window.__fused3dReady; if(!fused3d){drawField();drawGate();}
   for(const tr of G.trails){ctx.globalAlpha=clamp(1-tr.t/tr.life,0,1);
     if(quality===0){ctx.font='17px sans-serif';ctx.textAlign='center';ctx.fillText('🔥',tr.x,tr.y);}
     else{ctx.fillStyle='#ff7a2a';ctx.beginPath();ctx.arc(tr.x,tr.y,8,0,6.29);ctx.fill();}}
   ctx.globalAlpha=1;
-  for(const pk of G.pickups){ctx.font='24px sans-serif';ctx.textAlign='center';
+  for(const pk of fused3d?[]:G.pickups){ctx.font='24px sans-serif';ctx.textAlign='center';
     ctx.fillText(PICKUP_ICON[pk.kind]||'✨',pk.x,pk.y+Math.sin(G.time*5+pk.x)*3);}
   for(const al of G.allies){ctx.font='30px sans-serif';ctx.textAlign='center';
-    ctx.fillText('💀',al.x,al.y);ctx.font='10px sans-serif';ctx.fillStyle='#fff';
+    if(!fused3d)ctx.fillText('💀',al.x,al.y);ctx.font='10px sans-serif';ctx.fillStyle='#fff';
     ctx.fillText(L('冥界戰士','Underworld Warrior'),al.x,al.y+14);}
   // 陷阱與石牆（地面層）
   for(const t of G.traps){
@@ -1722,7 +1724,7 @@ function draw(){
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const sx=t.x+i*18,sy=t.y+j*13,h=up?15:5;
         ctx.beginPath();ctx.moveTo(sx-6,sy+6);ctx.lineTo(sx,sy+6-h);ctx.lineTo(sx+6,sy+6);ctx.closePath();ctx.fill();}}
   }
-  for(const w of G.walls){
+  for(const w of fused3d?[]:G.walls){
     ctx.fillStyle='#3d3a40';ctx.fillRect(w.x,w.y,w.w,w.h);
     ctx.fillStyle='#55525c';ctx.fillRect(w.x,w.y,w.w,5);
     ctx.strokeStyle='#19171c';ctx.lineWidth=2;ctx.strokeRect(w.x,w.y,w.w,w.h);
@@ -1740,12 +1742,13 @@ function draw(){
     ctx.strokeStyle='rgba(255,220,150,.9)';ctx.lineWidth=2;
     ctx.beginPath();ctx.ellipse(m.x,m.y,m.r*(1-k*0.85),m.r*0.62*(1-k*0.85),0,0,6.29);ctx.stroke();
     ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText('☄️',m.x,m.y-m.r*0.62-4);}
-  // 依 y 排序畫敵人/主角
-  const actors=[];
+  // 依 y 排序畫敵人/主角（融合版3D就緒時改由3D模型呈現，2D只留血條標籤）
+  if(fused3d){for(const e of G.enemies)drawEnemyLabel(e);}
+  else{const actors=[];
   for(const e of G.enemies)actors.push({y:e.y,f:()=>drawEnemy(e)});
   actors.push({y:G.player.y,f:()=>drawPlayer()});
   if(G.chicken)actors.push({y:G.chicken.y,f:()=>drawChicken(G.chicken)});
-  actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());
+  actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());}
   {const p=G.player;
    {const orbDraw=[['#ff8c1a',p.firecircle],['#c94f7e',p.vampcircle],['#e8e4d8',p.circleweb],
       ['#bfe3ff',p.icecircle],['#7ee06b',p.poisoncircle],['#ffe14d',p.boltcircle]];
@@ -2410,5 +2413,181 @@ $('langBtn').onclick=()=>{LANG=isEN()?'zh':'en';try{localStorage.setItem(LANG_KE
 })();
 applyLanguage();
 </script>
+
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module">
+// ===== 融合版3D戰鬥層（2026-12-25）=====
+// 2D系統全保留（102技能/商城/武器/章節/存檔/邏輯）；戰鬥場景換3D模型，同步同一份 G 狀態。
+// 模型：主角/幽靈/骷髏/Boss=Tripo H2.5；小惡魔/農場道具=Mint/Kenney CC0（證據 assets/evidence/）。
+// GLB 以 .glb.b64 文字檔發布（GitHub連接器僅UTF-8），執行時解碼；載入失敗自動退回2D繪製不白屏。
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const G = window.__game;
+const cv3d = document.getElementById('cv3d');
+const renderer = new THREE.WebGLRenderer({canvas:cv3d, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.setSize(390,844,false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a0508);
+scene.fog = new THREE.Fog(0x1a0508, 26, 46);
+const camera = new THREE.PerspectiveCamera(52, 390/844, .1, 100);
+camera.position.set(0,15.5,14.5); camera.lookAt(0,0,-1.2);
+scene.add(new THREE.HemisphereLight(0xffd9c0,0x2a1408,1.15));
+const moon = new THREE.DirectionalLight(0xffb0a0,2.2);
+moon.position.set(-6,14,4); moon.castShadow=true;
+moon.shadow.mapSize.set(1024,1024);
+moon.shadow.camera.left=-9;moon.shadow.camera.right=9;moon.shadow.camera.top=14;moon.shadow.camera.bottom=-14;
+scene.add(moon);
+const fill = new THREE.DirectionalLight(0xffe9b0,.55); fill.position.set(6,8,10); scene.add(fill);
+// 血月
+const moonMesh = new THREE.Mesh(new THREE.CircleGeometry(2.6,32), new THREE.MeshBasicMaterial({color:0xc8102e,fog:false}));
+moonMesh.position.set(3.4,7.5,-24); scene.add(moonMesh);
+// 地面：程序化農場土紋理
+(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+x.fillStyle='#3a2413';x.fillRect(0,0,256,256);
+for(let i=0;i<8;i++){x.fillStyle=i%2?'#452b16':'#33200f';x.fillRect(0,i*32,256,32);}
+for(let i=0;i<900;i++){x.fillStyle=`rgba(${140+Math.random()*80|0},${90+Math.random()*50|0},40,.25)`;
+x.fillRect(Math.random()*256,Math.random()*256,2,2);}
+const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(2,4);
+tex.colorSpace=THREE.SRGBColorSpace;
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(11,23),new THREE.MeshStandardMaterial({map:tex,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);})();
+// 座標映射：2D (0..390, 0..844) -> 3D X/Z
+const X2=x=>(x-195)/39, Z2=y=>(y-422)/39;
+// 模型載入（.b64 解碼）
+const HEIGHT={hero:1.9,ghost:1.25,skeleton:1.75,demon:1.45,boss:3.4,fence:.95,haystack:.7,tree:3.4,pumpkin:.6};
+const TINT={haystack:0xf0be4a,fence:0xcfa87e};
+const templates={};
+const manager=new THREE.LoadingManager();
+manager.setURLModifier(url=>url.includes('colormap')?window.__colormapDataUrl:url);
+const loader=new GLTFLoader(manager);
+async function loadModel(name){
+  const txt=await (await fetch(`assets/models/${name}.glb.b64`)).text();
+  const bin=atob(txt.replace(/\s/g,''));const buf=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+  const g=await loader.parseAsync(buf.buffer,'assets/models/');
+  const root=g.scene,bb=new THREE.Box3().setFromObject(root);
+  const size=bb.getSize(new THREE.Vector3()),center=bb.getCenter(new THREE.Vector3());
+  const s=(HEIGHT[name]||1.6)/Math.max(size.y,.001);
+  root.scale.setScalar(s);root.position.set(-center.x*s,-bb.min.y*s,-center.z*s);
+  const wrap=new THREE.Group();wrap.add(root);
+  wrap.traverse(o=>{if(o.isMesh){o.castShadow=true;const m=o.material;
+    if(m){m.metalness=0;m.roughness=.85;if(m.map)m.color.set(TINT[name]||0xffffff);
+    m.normalMap=null;m.metalnessMap=null;m.roughnessMap=null;m.needsUpdate=true;}}});
+  templates[name]=wrap;return wrap;
+}
+function cloneModel(name){
+  const t=templates[name];if(!t)return null;
+  const c=t.clone(true);
+  c.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});
+  return c;
+}
+// 場景道具（農場邊界）
+function placeProps(){
+  const add=(name,x,y,ry=0,sc=1)=>{const m=cloneModel(name);if(!m)return;
+    m.position.set(X2(x),0,Z2(y));m.rotation.y=ry;m.scale.setScalar(sc);scene.add(m);};
+  for(let y=150;y<=760;y+=95){add('fence',14,y,Math.PI/2);add('fence',376,y,Math.PI/2);}
+  for(let x=45;x<=350;x+=76)add('fence',x,96,0);
+  add('tree',34,150,0,.9);add('tree',358,190,1.2,1);add('tree',40,760,.6,.85);add('tree',356,720,2,.9);
+  add('haystack',52,430);add('haystack',340,520,1);add('pumpkin',330,300);add('pumpkin',58,610);add('pumpkin',318,800);
+  add('pumpkin',168,92,0,1.2);add('pumpkin',222,92,0,1.2); // 鐵門兩側
+}
+// 實體同步池
+const enemyMeshes=new Map(), wallMeshes=[], projPool=[], gemPool=[], pickupPool=[];
+let playerMesh=null, chickenMesh=null;
+const stoneGeo=new THREE.SphereGeometry(.11,10,8);
+const stoneMat=new THREE.MeshStandardMaterial({color:0x9a8a7a,roughness:.9});
+const fireMat=new THREE.MeshBasicMaterial({color:0xff7a2a});
+const gemGeo=new THREE.OctahedronGeometry(.14);
+const gemMat=new THREE.MeshBasicMaterial({color:0x5ee06b});
+function poolGet(pool,make){let m=pool.find(o=>!o.visible);if(!m){m=make();pool.push(m);scene.add(m);}m.visible=true;return m;}
+function sync(){
+  const p=G.player;if(!p)return;
+  if(!playerMesh){playerMesh=cloneModel('hero');if(playerMesh)scene.add(playerMesh);}
+  if(playerMesh){
+    const bob=p.moving?Math.abs(Math.sin(p.stepT*9))*.09:Math.sin(G.time*2.2)*.03;
+    playerMesh.position.set(X2(p.x),bob,Z2(p.y));
+    playerMesh.rotation.y=p.face>=0?.5:-.5;
+    playerMesh.rotation.z=(p.lean||0)*.12;
+    const sc=.92*(1+.22*(p.giant||0));playerMesh.scale.setScalar(sc);
+    playerMesh.visible=!(p.invuln>0&&Math.floor(G.time*14)%2===0);
+  }
+  // 敵人
+  const seen=new Set();
+  for(const e of G.enemies){
+    if(e.dead)continue;seen.add(e);
+    let m=enemyMeshes.get(e);
+    if(!m){m=cloneModel(e.type==='boss'?'boss':e.type);if(!m)continue;enemyMeshes.set(e,m);scene.add(m);}
+    const bob=e.type==='ghost'? .35+Math.sin(G.time*3+e.seedPhase)*.12 : Math.abs(Math.sin(G.time*6+e.seedPhase))*.06;
+    m.position.set(X2(e.x),bob,Z2(e.y));
+    m.rotation.y=(e.x<p.x)?.45:-.45;
+    const spawn=e.spawnT!==undefined?Math.min(1,e.spawnT):1;
+    m.scale.setScalar(spawn*(e.flash>0?1.12:1));
+    m.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissive.setRGB(e.flash>0?.9:0,e.flash>0?.25:0,e.flash>0?.2:0);});
+  }
+  for(const [e,m] of enemyMeshes)if(!seen.has(e)){scene.remove(m);enemyMeshes.delete(e);}
+  // 盟友（骷髏模型）
+  for(const al of G.allies){
+    if(!al.__m3d){al.__m3d=cloneModel('skeleton');if(al.__m3d){al.__m3d.scale.setScalar(.8);scene.add(al.__m3d);}}
+    if(al.__m3d)al.__m3d.position.set(X2(al.x),Math.abs(Math.sin(G.time*7))*.07,Z2(al.y));
+  }
+  // 雞（南瓜道具客串農場動物位置標記，避免emoji；誠實：非雞模型）
+  if(G.chicken){if(!chickenMesh){chickenMesh=cloneModel('pumpkin');if(chickenMesh)scene.add(chickenMesh);}
+    if(chickenMesh)chickenMesh.position.set(X2(G.chicken.x),0,Z2(G.chicken.y));}
+  // 石牆
+  while(wallMeshes.length<G.walls.length){
+    const w=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),
+      new THREE.MeshStandardMaterial({color:0x55525c,roughness:.95}));
+    w.castShadow=w.receiveShadow=true;wallMeshes.push(w);scene.add(w);}
+  wallMeshes.forEach((m,i)=>{const w=G.walls[i];m.visible=!!w;if(!w)return;
+    m.scale.set(w.w/39,.85,w.h/39);m.position.set(X2(w.x+w.w/2),.42,Z2(w.y+w.h/2));});
+  // 投射物/寶石/拾取
+  projPool.forEach(m=>m.visible=false);
+  for(const pr of G.projs){const m=poolGet(projPool,()=>new THREE.Mesh(stoneGeo,stoneMat));
+    m.material=(pr.blaze||pr.fire)?fireMat:stoneMat;
+    m.position.set(X2(pr.x),.95,Z2(pr.y));}
+  gemPool.forEach(m=>m.visible=false);
+  for(const g of G.gems){const m=poolGet(gemPool,()=>new THREE.Mesh(gemGeo,gemMat));
+    m.position.set(X2(g.x),.35+Math.sin(G.time*5+g.x)*.08,Z2(g.y));m.rotation.y=G.time*3;}
+  pickupPool.forEach(m=>m.visible=false);
+  for(const pk of G.pickups){const m=poolGet(pickupPool,()=>new THREE.Mesh(
+    new THREE.SphereGeometry(.2,12,10),new THREE.MeshBasicMaterial({color:0xffd94d})));
+    m.material.color.set(pk.kind==='heart'?0xff5a6e:0xffd94d);
+    m.position.set(X2(pk.x),.5+Math.sin(G.time*5+pk.x)*.12,Z2(pk.y));}
+}
+let frames=0,lastFpsT=performance.now(),fps=0;
+function frame(){
+  requestAnimationFrame(frame);
+  const battle=G.player&&['playing','levelup','dead','end','ad'].includes(G.state);
+  cv3d.style.display=battle?'block':'none';
+  if(!battle||!window.__fused3dReady)return;
+  sync();
+  if(G.shake>0){camera.position.x=(Math.random()-.5)*G.shake*.012;
+    camera.position.y=15.5+(Math.random()-.5)*G.shake*.012;}
+  else{camera.position.x=0;camera.position.y=15.5;}
+  camera.lookAt(0,0,-1.2);
+  renderer.render(scene,camera);
+  frames++;const now=performance.now();
+  if(now-lastFpsT>=1000){fps=frames;frames=0;lastFpsT=now;}
+}
+window.__fused3d={get ready(){return !!window.__fused3dReady;},get fps(){return fps;},
+  models:()=>Object.keys(templates),enemyMeshes:()=>enemyMeshes.size,
+  rendererInfo:()=>({calls:renderer.info.render.calls,triangles:renderer.info.render.triangles})};
+(async()=>{
+  try{
+    const cm=await (await fetch('assets/models/colormap.png.b64')).text();
+    window.__colormapDataUrl='data:image/png;base64,'+cm.replace(/\s/g,'');
+    await Promise.all(['hero','ghost','skeleton','demon','boss','fence','haystack','tree','pumpkin']
+      .map(n=>loadModel(n==='hero'?'scarecrow':n).then(w=>{templates[n]=w;})));
+    placeProps();
+    window.__fused3dReady=true;
+    console.log('[fused3d] ready',Object.keys(templates));
+  }catch(e){console.warn('[fused3d] load failed, fallback 2D',e);window.__fused3dReady=false;}
+})();
+requestAnimationFrame(frame);
+</script>
+
 </body>
 </html>
