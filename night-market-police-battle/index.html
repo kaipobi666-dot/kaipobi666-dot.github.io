@@ -50,6 +50,9 @@
     .unit, .sys { padding: 2px 2px 3px; }
     #bottombar { padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
   }
+  .stageBtn:disabled { opacity:.45; filter:grayscale(.8); cursor:default; }
+  #rotateHint { display:none; }
+  @media (orientation:portrait) and (max-width:640px) { #rotateHint { display:block; position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:7; background:rgba(20,33,61,.94); border:1px solid #4da3ff; border-radius:999px; padding:6px 14px; font-size:13px; font-weight:700; white-space:nowrap; } }
   #toast { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(40,26,20,.92); border: 1px solid #D9B77E; color: #FFD9A0; border-radius: 999px; padding: 5px 18px; font-size: 14px; font-weight: 700; z-index: 6; pointer-events: none; opacity: 0; transition: opacity .25s; white-space: nowrap; }
 </style>
 </head>
@@ -61,10 +64,12 @@
     <span class="pill">💰 <b id="money">0</b>/<span id="moneyCap">300</span></span>
     <div id="walletBarWrap"><div id="walletBar"></div></div>
     <span class="pill">📋 後勤 Lv.<b id="walletLv">1</b></span>
+    <button class="adbtn" id="pauseBtn">⏸ 暫停</button>
     <button class="adbtn" id="adMoneyBtn">📺 廣告 +300元</button>
   </div>
   <div id="stageWrap">
     <canvas id="cv" width="960" height="420"></canvas>
+    <div id="rotateHint">📱 建議橫向遊玩</div>
     <div id="toast"></div>
     <div class="overlay" id="homeOverlay">
       <h1>🚨 夜市警匪大作戰 👮</h1>
@@ -75,6 +80,7 @@
         <button class="stageBtn" data-stage="2">第2關 小吃街圍捕<small>壯漢打手＋丟瓶手</small></button>
         <button class="stageBtn" data-stage="3">第3關 廟口決戰<small>Boss 黑幫老大</small></button>
       </div>
+      <p id="saveInfo" style="font-size:13px;color:#FFD9A0"></p>
       <p style="font-size:12px;opacity:.8">原創角色與題材，警察為主角（emoji 佔位美術）・廣告點為佔位模擬，正式版接 AdMob</p>
     </div>
     <div class="overlay hidden" id="endOverlay">
@@ -131,13 +137,19 @@ const G = {
   playerBaseHp:900, playerBaseMax:900, enemyBaseHp:850, enemyBaseMax:850,
   units:[], enemies:[], shots:[], particles:[], floats:[],
   spawnCd:{}, cannonCd:0, adMoneyCd:0, waveIdx:0, loopTimer:0, loopIdx:0,
-  kills:0, spawned:0, reward:0, doubled:false, revived:false, bossSpawned:false,
+  kills:0, spawned:0, reward:0, doubled:false, revived:false, bossSpawned:false, paused:false, rewardBanked:false,
 };
 const walletCap = () => 300 + 170*(G.walletLv-1);
 const walletRate = () => 15 + 7*(G.walletLv-1);
 const walletCost = () => 100 * G.walletLv;
 
 const $ = id => document.getElementById(id);
+const SAVE_KEY='night-market-police-save-v1';
+let save={unlocked:1,bank:0,clears:0};
+try{ const raw=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); if(raw) save={unlocked:Math.min(3,Math.max(1,raw.unlocked|0||1)),bank:Math.max(0,raw.bank|0),clears:Math.max(0,raw.clears|0)}; }catch(e){}
+function persistSave(){ try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){} refreshSaveUi(); }
+function refreshSaveUi(){ const el=$('saveInfo'); if(el) el.textContent='🏦 獎勵金 '+save.bank+'・已解鎖第 '+save.unlocked+' 關・通關 '+save.clears+' 次';
+ document.querySelectorAll('.stageBtn').forEach(b=>{ const n=+b.dataset.stage; b.disabled=n>save.unlocked; b.title=b.disabled?'先通關前一關解鎖':''; }); }
 let toastTimer = null;
 function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity=0,1800); }
 
@@ -163,7 +175,7 @@ function startStage(n){
   G.playerBaseHp=G.playerBaseMax=s.playerBase; G.enemyBaseHp=G.enemyBaseMax=s.enemyBase;
   G.units=[]; G.enemies=[]; G.shots=[]; G.particles=[]; G.floats=[];
   G.spawnCd={}; G.cannonCd=0; G.adMoneyCd=0; G.waveIdx=0; G.loopTimer=0; G.loopIdx=0;
-  G.kills=0; G.spawned=0; G.reward=s.reward; G.doubled=false; G.revived=false; G.bossSpawned=false;
+  G.kills=0; G.spawned=0; G.reward=s.reward; G.doubled=false; G.revived=false; G.bossSpawned=false; G.paused=false; G.rewardBanked=false; $('pauseBtn').textContent='⏸ 暫停';
   $('homeOverlay').classList.add('hidden'); $('endOverlay').classList.add('hidden');
   $('stagePill').textContent = s.name;
   toast(s.name+' 開戰！');
@@ -198,7 +210,7 @@ function fireCannon(){
 function damageEnemy(e, dmg, knock=0){
   e.hp -= dmg; e.flash = 0.12; if (knock) e.x = Math.min(ENEMY_BASE_X-20, e.x+knock);
   G.floats.push({ x:e.x, y:e.y-e.size, text:'-'+Math.round(dmg), color:'#FFD9A0', t:0.7 });
-  if (e.hp<=0 && !e.dead){ e.dead=true; G.kills++; G.money=Math.min(walletCap(), G.money+e.bounty);
+  if (e.hp<=0 && !e.dead){ e.dead=true; G.kills++; G.money+=e.bounty;
     for(let i=0;i<10;i++) G.particles.push({x:e.x,y:e.y-14,vx:(Math.random()-.5)*160,vy:-Math.random()*140,t:.6,c:'#FFC65C'});
     if (e.kind==='boss') toast('🎉 逮捕黑幫老大！'); }
 }
@@ -216,13 +228,15 @@ function showAd(label, cb){
   let n = 3; $('adCount').textContent = n;
   const iv = setInterval(()=>{ n--; if(n<=0){ clearInterval(iv); $('adOverlay').classList.add('hidden'); const f=adCallback; adCallback=null; if(f) f(); } else $('adCount').textContent=n; }, 800);
 }
+$('pauseBtn').onclick = () => { if(G.state!=='battle') return; G.paused=!G.paused; $('pauseBtn').textContent=G.paused?'▶ 繼續':'⏸ 暫停'; toast(G.paused?'已暫停':'繼續戰鬥'); };
 $('adMoneyBtn').onclick = () => {
   if (G.state!=='battle' || G.adMoneyCd>0) return;
   showAd('看廣告得 300 元', ()=>{ G.money+=300; G.adMoneyCd=30; toast('💰 +300元'); });
 };
 
 function endBattle(win){
-  G.state = win ? 'win' : 'lose';
+  G.state = win ? 'win' : 'lose'; G.paused=false; $('pauseBtn').textContent='⏸ 暫停';
+  if(win && !G.rewardBanked){ G.rewardBanked=true; save.bank+=G.reward; save.clears++; save.unlocked=Math.max(save.unlocked,Math.min(3,G.stage+1)); persistSave(); }
   $('endTitle').textContent = win ? '🎉 勝利！據點攻下' : '💥 臨檢站被攻破';
   $('endText').innerHTML = `${STAGES[G.stage].name}<br>逮捕/擊退黑幫 ${G.kills} 人・出兵 ${G.spawned} 隻・用時 ${Math.round(G.time)} 秒` +
     (win ? `<br>獎勵 <b style="color:#FFC65C">${G.reward} 獎勵金</b>` : '');
@@ -233,8 +247,8 @@ function endBattle(win){
 }
 $('againBtn').onclick = () => startStage(G.stage);
 $('nextBtn').onclick = () => startStage(G.stage+1);
-$('homeBtn').onclick = () => { G.state='home'; $('endOverlay').classList.add('hidden'); $('homeOverlay').classList.remove('hidden'); $('stagePill').textContent='未開戰'; };
-$('adDoubleBtn').onclick = () => showAd('看廣告獎勵翻倍', ()=>{ G.doubled=true; G.reward*=2; $('adDoubleBtn').classList.add('hidden');
+$('homeBtn').onclick = () => { G.state='home'; G.paused=false; refreshSaveUi(); $('endOverlay').classList.add('hidden'); $('homeOverlay').classList.remove('hidden'); $('stagePill').textContent='未開戰'; };
+$('adDoubleBtn').onclick = () => showAd('看廣告獎勵翻倍', ()=>{ if(G.doubled) return; G.doubled=true; save.bank+=G.reward; G.reward*=2; persistSave(); $('adDoubleBtn').classList.add('hidden');
   $('endText').innerHTML = $('endText').innerHTML.replace(/獎勵.*/, `獎勵 <b style="color:#FFC65C">${G.reward} 獎勵金（已翻倍）</b>`); toast('🎁 獎勵翻倍！'); });
 $('adReviveBtn').onclick = () => showAd('看廣告增援警力', ()=>{ G.revived=true; G.state='battle'; G.playerBaseHp=Math.round(G.playerBaseMax*0.5);
   G.enemies.forEach(e=>e.x=Math.min(ENEMY_BASE_X-40, e.x+220)); $('endOverlay').classList.add('hidden'); toast('🚨 增援抵達！'); });
@@ -242,9 +256,9 @@ document.querySelectorAll('.stageBtn').forEach(b => b.onclick = () => startStage
 
 // ---- update ----
 function update(dt){
-  if (G.state!=='battle') return;
+  if (G.state!=='battle' || G.paused) return;
   G.time += dt;
-  G.money = Math.min(walletCap(), G.money + walletRate()*dt);
+  if (G.money < walletCap()) G.money = Math.min(walletCap(), G.money + walletRate()*dt);
   G.cannonCd = Math.max(0, G.cannonCd-dt); G.adMoneyCd = Math.max(0, G.adMoneyCd-dt);
   for (const k in G.spawnCd) G.spawnCd[k] = Math.max(0, G.spawnCd[k]-dt);
   const s = STAGES[G.stage];
@@ -411,6 +425,7 @@ function loop(now){
   update(dt); draw(); refreshHud();
   requestAnimationFrame(loop);
 }
+refreshSaveUi();
 requestAnimationFrame(loop);
 
 window.__game = G;
@@ -426,7 +441,7 @@ G.debug = {
   state: () => ({ state:G.state, stage:G.stage, time:Math.round(G.time), money:Math.floor(G.money),
     walletLv:G.walletLv, units:G.units.length, enemies:G.enemies.length, kills:G.kills, spawned:G.spawned,
     playerBaseHp:Math.ceil(G.playerBaseHp), enemyBaseHp:Math.ceil(G.enemyBaseHp), bossSpawned:G.bossSpawned,
-    cannonCd:Math.ceil(G.cannonCd), reward:G.reward }),
+    cannonCd:Math.ceil(G.cannonCd), reward:G.reward, paused:G.paused, save:{...save} }),
 };
 </script>
 </body>
