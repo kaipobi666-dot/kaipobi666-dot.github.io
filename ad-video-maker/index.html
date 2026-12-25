@@ -138,7 +138,7 @@ html,body{overflow-x:clip}
 @media(max-width:720px){
  .sticky-cta{display:flex;gap:10px;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:8px;box-shadow:var(--shadow)}
  .sticky-cta a{flex:1;min-height:48px;border-radius:999px}
- body{padding-bottom:96px}
+ body{padding-bottom:96px} button,a,input,select,textarea{scroll-margin-bottom:120px}
  .price-chip{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){.hero,.ticker-track,.btn-primary::after{animation:none}.hero h1,.hero p,.price-chip{animation:none}.reveal{opacity:1;transform:none;transition:none}}
@@ -306,7 +306,7 @@ html,body{overflow-x:clip}
 </div>
 <a class="download" id="downloadLink" download="shop-ad.mp4">⬇ 下載影片</a>
 </div>
-<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。未解鎖匯出帶浮水印，有額度時匯出無浮水印並扣 1 支額度；生成旁白後匯出會混入旁白並降低配樂。iPhone Safari 支援時匯出 MP4（真機未驗證）；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。</p>
+<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。未解鎖匯出帶浮水印，有額度時匯出無浮水印並扣 1 支額度；生成旁白後匯出會混入旁白並降低配樂。iPhone Safari 支援時匯出 MP4（真機未驗證）；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。<span id="exportSupport"></span></p>
 </div>
 </div>
 <footer><b>隱私說明：</b>照片只在你的瀏覽器本機處理，不會上傳到任何伺服器。</footer>
@@ -801,36 +801,50 @@ $("playBtn").textContent = "▶ 播放預覽（含配樂）";
 $("progBar").style.width = "0";
 }
 
+/* 匯出支援預檢（扣額前）：不支援就停，未扣額度、不白錄 */
+function exportSupport(){
+if(!canvas || typeof canvas.captureStream !== "function") return {ok:false, reason:"canvas.captureStream"};
+if(typeof MediaRecorder === "undefined") return {ok:false, reason:"MediaRecorder"};
+var candidates = ["video/mp4;codecs=avc1,mp4a.40.2","video/webm;codecs=vp9,opus","video/mp4","video/webm"];
+var mime = "";
+if(typeof MediaRecorder.isTypeSupported === "function"){
+  for(var i=0;i<candidates.length;i++){ if(MediaRecorder.isTypeSupported(candidates[i])){ mime = candidates[i]; break; } }
+  if(!mime) return {ok:false, reason:"no-supported-mime"};
+}
+try{
+  var probeStream = canvas.captureStream(0);
+  var probe = new MediaRecorder(probeStream, mime ? {mimeType:mime} : undefined);
+  probeStream.getTracks().forEach(function(tr){ tr.stop(); });
+  return {ok:true, mime:(probe.mimeType || mime || ""), ext:((probe.mimeType||mime).indexOf("mp4")>=0 ? "mp4" : "webm")};
+}catch(e){ return {ok:false, reason:"recorder-construct"}; }
+}
+function showExportSupport(){
+  var el = $("exportSupport"); if(!el) return exportSupport();
+  var sup = exportSupport();
+  el.textContent = sup.ok
+    ? " 本機瀏覽器預檢：可匯出 " + sup.ext.toUpperCase() + "（錄影成功才扣額度）。"
+    : " 本機瀏覽器預檢：不支援錄影匯出，按匯出不會扣額度，請改用 Safari／Chrome 最新版。";
+  return sup;
+}
 function exportVideo(){
 if(state.exporting) return;
-if(!canvas.captureStream || typeof MediaRecorder === "undefined"){
+var sup = showExportSupport();
+if(!sup.ok){
 setStatus("這個瀏覽器不支援錄影匯出（未扣額度），請改用 Safari 或 Chrome 最新版。");
 return;
 }
 if(state.playing) stopPreview();
-var wantUnlocked = isUnlocked();
-if(wantUnlocked){
-  setStatus("確認額度中…");
-  deductCredit().then(function(ok){
-    if(!ok){ setStatus("額度確認失敗或已用完，這次改匯出試做版（帶浮水印）。"); }
-    startExport(ok);
-  }).catch(function(e){ setStatus((e.message||"額度確認失敗")+" 這次改匯出試做版（帶浮水印）。"); startExport(false); });
-  return;
+/* 先錄影、成功產出檔案後才扣額；錄影失敗不白扣 */
+startExport(credits() > 0, sup);
 }
-startExport(false);
-}
-function startExport(unlockedExport){ window.__exportUnlocked = !!unlockedExport;
-if(!canvas.captureStream || typeof MediaRecorder === "undefined"){
-setStatus("這個瀏覽器不支援錄影匯出，請改用 Safari 或 Chrome 最新版。");
+function startExport(unlockedExport, sup){ window.__exportUnlocked = !!unlockedExport;
+sup = sup || exportSupport();
+if(!sup.ok){
+window.__exportUnlocked = false;
+setStatus("這個瀏覽器不支援錄影匯出（未扣額度），請改用 Safari 或 Chrome 最新版。");
 return;
 }
-var mime = "";
-// 明確要求 H.264 的 MP4 優先；只寫 video/mp4 時部分 Chromium 會塞 VP9，
-// 檔名是 MP4 卻播不了，寧可誠實匯出 WebM 並提示轉檔
-var candidates = ["video/mp4;codecs=avc1,mp4a.40.2","video/webm;codecs=vp9,opus","video/mp4","video/webm"];
-for(var i=0;i<candidates.length;i++){
-if(MediaRecorder.isTypeSupported(candidates[i])){ mime = candidates[i]; break;}
-}
+var mime = sup.mime || "";
 // 30fps 連續擷取畫布；captureStream(0) 不呼叫 requestFrame 會錄到靜止畫面
 var stream = canvas.captureStream(30);
 var music = startMusicForExport(stream, !!narrationBlob);
@@ -851,17 +865,29 @@ if(narrationBlob && music && music.ac){
 
 var rec;
 try{ rec = new MediaRecorder(stream, mime? {mimeType:mime, videoBitsPerSecond:8000000}: undefined);}
-catch(e){ rec = new MediaRecorder(stream);}
-var chunks = [];
+catch(e){
+  window.__exportUnlocked = false;
+  if(music) music.stop();
+  setStatus("這個瀏覽器無法建立錄影器（未扣額度），請改用 Safari 或 Chrome 最新版。");
+  return;
+}
+var chunks = [], recFailed = false;
+rec.onerror = function(){ recFailed = true; };
 rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data);};
 rec.onstop = function(){
-state.exporting = false; window.__exportUnlocked = false;
+state.exporting = false;
 $("exportBtn").disabled = false;
 $("exportBtn").textContent = "匯出影片";
 if(music) music.stop();
 var type = rec.mimeType || mime || "video/webm";
 var ext = type.indexOf("mp4") >= 0? "mp4": "webm";
 var blob = new Blob(chunks, {type:type});
+if(recFailed || blob.size < 1024){
+  window.__exportUnlocked = false;
+  setStatus("匯出失敗（未扣額度），請停留在畫面再試一次，或改用 Safari／Chrome 最新版。");
+  return;
+}
+function showDownload(){
 var url = URL.createObjectURL(blob);
 var d = inputs();
 var link = $("downloadLink");
@@ -872,8 +898,23 @@ link.textContent = (unlockedExport ? "⬇ 下載影片（無浮水印・" : "⬇
 link.classList.add("show");
 var wasUnlocked = unlockedExport; unlockMsg();
 setStatus(wasUnlocked ? "<b>匯出完成！</b>已扣 1 支額度，剩餘 "+credits()+" 支"+(narrationBlob?"，含旁白":"")+"，點下方綠色按鈕下載。"+narrationNote : "<b>試做版匯出完成！</b>影片帶浮水印，點下方綠色按鈕下載；滿意後可儲值解鎖。" +
-(ext === "webm"? "（WebM 若無法上傳 IG，請用 iPhone Safari 再匯出一次取得 MP4）": ""));
+(ext === "webm"? "（WebM 若無法上傳 IG，可能需要先轉檔）": ""));
 $("progBar").style.width = "100%";
+}
+if(unlockedExport){
+  setStatus("錄影完成，確認額度中…");
+  deductCredit().then(function(ok){
+    window.__exportUnlocked = false;
+    if(ok){ showDownload(); }
+    else setStatus("額度扣除失敗，這支無浮水印影片不提供下載（未扣額度）。請確認額度後再匯出，或先匯出試做版。");
+  }).catch(function(e){
+    window.__exportUnlocked = false;
+    setStatus((e.message||"額度扣除失敗")+"，這支無浮水印影片不提供下載（未扣額度）。");
+  });
+}else{
+  window.__exportUnlocked = false;
+  showDownload();
+}
 };
 
 state.exporting = true;
@@ -1081,6 +1122,7 @@ if(state.playing){ stopPreview(); drawFrame(0.6); setStatus("已停止預覽。"
 else playPreview();
 });
 $("exportBtn").addEventListener("click", exportVideo);
+showExportSupport();
 
 $("speakBtn").addEventListener("click", function(){
 if(!("speechSynthesis" in window)){ $("copyStatus").textContent = "這個瀏覽器不支援語音試聽。"; return;}
@@ -1393,6 +1435,8 @@ if(playBtn) playBtn.addEventListener("click",function(){
  var bar=document.createElement('div');bar.className='sticky-cta';
  bar.innerHTML='<a class="btn btn-primary" href="#" id="stickyStart">開始免費試做</a>';
  document.body.appendChild(bar);
+ var controls=document.querySelector('.controls');
+ if(controls&&'IntersectionObserver' in window){new IntersectionObserver(function(es){bar.style.display=es[0].isIntersecting?'none':'';},{threshold:.15}).observe(controls);}
  bar.querySelector('#stickyStart').addEventListener('click',function(e){e.preventDefault();var u=document.getElementById('uploadBtn');if(u)u.scrollIntoView({behavior:'smooth',block:'center'})});
  var els=document.querySelectorAll('.panel');
  els.forEach(function(el,i){el.classList.add('reveal');el.style.transitionDelay=(i%3)*60+'ms'});
