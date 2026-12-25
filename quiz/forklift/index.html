@@ -1,0 +1,95 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>堆高機操作單一級互動筆記</title>
+<style>body{font-family:system-ui,"Noto Sans TC",sans-serif;background:#FFF7EC;color:#281A14;margin:0}
+.lockwrap{max-width:420px;margin:0 auto;padding:32px 16px}.lockcard{background:#fff;border:2px solid #f0e2d0;border-radius:20px;padding:26px 20px}
+.lockicon{font-size:40px;text-align:center}h1{font-size:22px;text-align:center;margin:10px 0 4px}
+.locksub{color:#8a6d5a;font-size:13px;line-height:1.7;text-align:center;margin-bottom:16px}
+.step{font-size:14px;font-weight:700;color:#b3543a;margin:18px 0 6px}
+input{width:100%;box-sizing:border-box;font-size:16px;padding:13px;border:2px solid #f0e2d0;border-radius:12px;background:#FFF7EC;color:#281A14;outline:none}
+input.code{letter-spacing:2px;text-align:center;text-transform:uppercase;font-size:18px}input:focus{border-color:#FF7453}
+button{width:100%;margin-top:10px;background:#FF7453;color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700;cursor:pointer}
+button.alt{background:#fff;color:#b3543a;border:2px solid #f0e2d0}button:disabled{opacity:.55}
+#msg{min-height:22px;margin-top:12px;font-size:14px;line-height:1.6}#msg.err{color:#e03e2d}#msg.ok{color:#1e7d32}
+.locknote{color:#8a6d5a;font-size:12px;line-height:1.7;margin-top:16px}
+#statusbar{max-width:420px;margin:12px auto 0;padding:10px 16px;font-size:13px;color:#8a6d5a}
+.devrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;padding:8px 0;border-top:1px solid #f0e2d0}
+.devrow button{width:auto;margin:0;padding:8px 12px;font-size:13px}
+.back{position:fixed;left:12px;top:12px;background:#281A14;color:#FFF7EC;padding:9px 14px;border-radius:999px;font-size:13px;text-decoration:none;z-index:99}
+</style><style>body{font-family:system-ui,"Noto Sans TC",sans-serif;background:#FFF7EC;color:#281A14;margin:0;padding:20px 16px 40px;max-width:640px;margin:auto}h1{font-size:24px}.sub{color:#8a6d5a;line-height:1.7;font-size:14px}button{background:#FF7453;color:#fff;border:0;border-radius:12px;padding:13px 18px;font-size:16px;font-weight:700;cursor:pointer;margin:6px 6px 6px 0}button.alt{background:#fff;color:#b3543a;border:2px solid #f0e2d0}.card{background:#fff;border:2px solid #f0e2d0;border-radius:16px;padding:18px;margin-top:14px}.opt{display:block;width:100%;text-align:left;background:#FFF7EC;color:#281A14;border:2px solid #f0e2d0;font-weight:400}.opt.right{background:#e6f4ea;border-color:#1e7d32}.opt.wrong{background:#fdecea;border-color:#e03e2d}select{font-size:16px;padding:10px;border-radius:10px;border:2px solid #f0e2d0;width:100%}</style></head><body>
+<div class="lockwrap" id="lock"><div class="lockcard"><div class="lockicon">🔒</div>
+<h1>堆高機操作單一級互動筆記</h1><div class="locksub">專業570題＋共同科目400題・共970題・章節練習・模擬考・錯題本<br>一人一碼：解鎖碼綁你的信箱，最多 2 台裝置，轉給別人用不了。</div>
+<div id="loginBox"><div class="step">第 1 步：用購買時留的信箱登入（免密碼）</div>
+<input id="email" type="email" placeholder="你的信箱" autocomplete="email">
+<button id="sendLink">寄登入連結到信箱</button>
+</div>
+<div id="redeemBox" hidden><div class="step">第 2 步：輸入購買後收到的一人一碼</div>
+<input id="code" class="code" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false">
+<button id="redeem">兌換並解鎖（永久使用）</button></div>
+<div id="deviceBox" hidden><div class="step">裝置已達上限（2 台）</div><div id="deviceList"></div>
+<div class="locknote">移除一台舊裝置後，這台就能加入。</div></div>
+<div id="msg"></div><button id="signOut" class="alt" hidden>登出</button>
+<div class="locknote">登入後此裝置會記住，下次開啟自動解鎖。換裝置用同一信箱登入（上限 2 台）。<br>
+本產品為個人備考心得分享筆記，非官方授權、非官方教材，不保證考過。</div></div></div>
+<div id="statusbar"></div><div id="quizRoot" hidden><div style="max-width:640px;margin:0 auto;padding:20px 16px 40px">
+<h1>📚 堆高機操作單一級</h1><p class="sub">專業570題＋共同科目400題・技檢學科題庫・共 970 題<br>個人備考心得分享筆記・非官方・不保證及格<br>來源：勞動部技檢中心學科題庫公開版次（見data-forklift/README）</p>
+<select id="subj"></select><div><button onclick="start(false)">章節練習</button><button onclick="start(true)">模擬考（隨機80題）</button><button class="alt" onclick="showWrong()">錯題本</button></div>
+<div id="box"></div>
+</div></div>
+<a class="back" href="../">← 題庫大補帖</a>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="payload.js"></script>
+<script type="module">
+import { createLicenseClient, REASON_TEXT, fmtExpiry, deviceId } from "../shared/license-client.js";
+const PRODUCT = "forklift", $ = (id) => document.getElementById(id);
+if (typeof firebase === "undefined") { $("msg").textContent = "登入元件載入失敗，請檢查網路後重新整理"; $("msg").className = "err"; throw new Error("firebase sdk not loaded"); }
+const client = createLicenseClient(PRODUCT);
+const msg = (t, c = "") => { $("msg").textContent = t; $("msg").className = c; };
+const b64d = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0));
+async function decrypt(enc, rawKey) {
+  const norm = String(rawKey).toUpperCase().replace(/[\s-]/g, "");
+  const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(norm), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(enc.salt), iterations: enc.iter, hash: "SHA-256" },
+    km, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(enc.iv) }, key, b64d(enc.ct));
+  return new TextDecoder().decode(pt);
+}
+async function enterApp(v) {
+  const js = await decrypt(ENC, await client.contentKey());
+  $("lock").hidden = true; $("quizRoot").hidden = false;
+  const u = client.currentUser();
+  $("statusbar").textContent = "✅ 已解鎖：" + u.email + "・" + fmtExpiry(v.expiresAt) +
+    "・裝置 " + v.devices.length + "/" + v.maxDevices;
+  const sc = document.createElement("script"); sc.textContent = js; document.body.appendChild(sc);
+}
+function showDevices(devices) {
+  $("deviceBox").hidden = false; $("deviceList").innerHTML = "";
+  for (const d of devices) { const r = document.createElement("div"); r.className = "devrow";
+    r.innerHTML = "<span>" + (d === deviceId() ? "本裝置" : "已綁定裝置") + "（" + d.slice(0, 12) + "…）</span>";
+    const b = document.createElement("button"); b.textContent = "移除";
+    b.onclick = async () => { try { const v = await client.removeDevice(d);
+      if (v.ok) enterApp(v); else msg(REASON_TEXT[v.reason] || v.reason, "err"); }
+      catch (e) { msg(e.message, "err"); } };
+    r.appendChild(b); $("deviceList").appendChild(r); }
+}
+async function refresh() {
+  const user = client.currentUser();
+  $("loginBox").hidden = !!user; $("redeemBox").hidden = !user; $("signOut").hidden = !user;
+  if (!user) return;
+  const v = await client.verify();
+  if (v.ok) enterApp(v);
+  else if (v.reason === "device-limit") { showDevices(v.devices); msg(REASON_TEXT[v.reason], "err"); }
+  else if (v.reason !== "no-license") msg(REASON_TEXT[v.reason] || v.reason, "err");
+}
+$("sendLink").onclick = async () => { const email = $("email").value.trim();
+  if (!email.includes("@")) return msg("請輸入正確信箱", "err");
+  try { const r = await client.sendLoginLink(email);
+    msg("登入連結已寄到 " + email + "，請到信箱點連結回來", "ok"); }
+  catch (e) { msg("寄送失敗：" + e.message, "err"); } };
+$("redeem").onclick = async () => { try { const v = await client.redeem($("code").value);
+    if (v.ok) enterApp(v); else msg(REASON_TEXT[v.reason] || v.reason, "err"); }
+  catch (e) { msg(e.message, "err"); } };
+$("signOut").onclick = async () => { await client.signOut(); location.reload(); };
+(async () => { try { await client.completeLogin(); } catch (e) { msg(e.message, "err"); } refresh(); })();
+</script></body></html>
