@@ -149,9 +149,9 @@ html,body{overflow-x:clip}
 <header class="hero">
 <div>
 <h1>小波快剪，<em>先免費試做</em></h1>
-<p>上傳商品照、填店名和賣點，自動排成直式廣告影片：動態照片、大字幕、配樂與價格牌。免費試做版預覽與匯出都帶浮水印；滿意再儲值，儲 299 得 4 支額度，一支無浮水印扣 99 元。</p>
+<p>上傳商品照、填店名和賣點，自動排成直式廣告影片：動態照片、大字幕、配樂與價格牌。免費試做版預覽與匯出都帶浮水印；滿意再儲值，儲 299 得 4 支額度，一支無浮水印扣 1 支額度（平均約 NT$75）。</p>
 </div>
-<div class="price-chip">免費試做 <b>有浮水印</b><br><span>儲值 NT$299 得 4 支額度・一支無浮水印扣 99 元</span></div>
+<div class="price-chip">免費試做 <b>有浮水印</b><br><span>儲值 NT$299 得 4 支額度・一支無浮水印扣 1 支額度（平均約 NT$75）</span></div>
 </header>
 
 <div class="grid">
@@ -271,10 +271,10 @@ html,body{overflow-x:clip}
 
 <section class="panel">
 <h2>價格與解鎖工具</h2>
-<p class="hint">賣的是工具使用權，不是逐支代做：先免費試做，喜歡再儲值，儲 NT$299 得 4 支額度，一支無浮水印匯出扣 1 支（99 元）。</p>
+<p class="hint">賣的是工具使用權，不是逐支代做：先免費試做，喜歡再儲值，儲 NT$299 得 4 支額度，一支無浮水印匯出扣 1 支額度（平均約 NT$75）。</p>
 <div class="sell">
 <div><b>免費試做</b><span>預覽、匯出影片與海報都帶「試做版」浮水印；匯出含配樂與字幕；生成旁白後一併混入。</span></div>
-<div><b>儲值金 NT$299 得 4 支</b><span>一支無浮水印影片扣 99 元（1 支額度），儲 299 得 4 支額度。免費試做帶浮水印，額度用完回到試做版，可再儲值。一人一碼綁信箱、限 2 台裝置，兌換後 30 天內使用；付款未接通，先填表單人工發碼。</span></div>
+<div><b>儲值金 NT$299 得 4 支</b><span>一支無浮水印影片扣 1 支額度（平均約 NT$75），儲 299 得 4 支額度。免費試做帶浮水印，額度用完回到試做版，可再儲值。一人一碼綁信箱、限 2 台裝置，兌換後 30 天內使用；付款未接通，先填表單人工發碼。</span></div>
 <div><b>代做加購 NT$299／支</b><span>沒時間自己做，可加購代做交片：含台灣腔旁白與配樂、無浮水印，確認需求後才收款。</span></div>
 </div>
 <p class="hint"><b>誠實說明：線上付款尚未接通。</b>目前先填表單申請解鎖，確認後提供付款方式，付款確認後寄解鎖碼到你的信箱；不會在表單要求信用卡號或密碼。</p>
@@ -306,7 +306,7 @@ html,body{overflow-x:clip}
 </div>
 <a class="download" id="downloadLink" download="shop-ad.mp4">⬇ 下載影片</a>
 </div>
-<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。未解鎖匯出帶浮水印，有額度時匯出無浮水印並扣 1 支（99 元）；生成旁白後匯出會混入旁白並降低配樂。iPhone 匯出 MP4；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。</p>
+<p class="note" style="max-width:380px;margin-left:auto;margin-right:auto">匯出是即時錄製：25 秒的影片要錄 25 秒，錄製時請停留在這個畫面、不要切換 App。未解鎖匯出帶浮水印，有額度時匯出無浮水印並扣 1 支額度；生成旁白後匯出會混入旁白並降低配樂。iPhone Safari 支援時匯出 MP4（真機未驗證）；部分 Android 瀏覽器匯出 WebM，上傳前可能需要轉檔。</p>
 </div>
 </div>
 <footer><b>隱私說明：</b>照片只在你的瀏覽器本機處理，不會上傳到任何伺服器。</footer>
@@ -330,7 +330,7 @@ function isUnlocked(){ return licState.remaining > 0 || !!window.__exportUnlocke
 function unlockMsg(){
   var el = $("unlockStatus"); if(!el) return;
   el.textContent = isUnlocked()
-    ? "剩餘額度 " + credits() + " 支（一支無浮水印扣 99 元）" +
+    ? "剩餘額度 " + credits() + " 支（一支無浮水印扣 1 支額度，平均約 NT$75）" +
       (licState.expiresAt ? "，到期日 " + licState.expiresAt.toLocaleDateString("zh-TW") + "。" : "。")
     : "目前是免費試做版（帶浮水印）。先用信箱登入，再輸入一人一碼兌換 4 支額度。";
 }
@@ -803,6 +803,10 @@ $("progBar").style.width = "0";
 
 function exportVideo(){
 if(state.exporting) return;
+if(!canvas.captureStream || typeof MediaRecorder === "undefined"){
+setStatus("這個瀏覽器不支援錄影匯出（未扣額度），請改用 Safari 或 Chrome 最新版。");
+return;
+}
 if(state.playing) stopPreview();
 var wantUnlocked = isUnlocked();
 if(wantUnlocked){
@@ -867,7 +871,7 @@ link.textContent = (unlockedExport ? "⬇ 下載影片（無浮水印・" : "⬇
       (blob.size >= 1048576 ? (blob.size/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(blob.size/1024)) + " KB") + "）";
 link.classList.add("show");
 var wasUnlocked = unlockedExport; unlockMsg();
-setStatus(wasUnlocked ? "<b>匯出完成！</b>已扣 1 支額度（99 元），剩餘 "+credits()+" 支"+(narrationBlob?"，含旁白":"")+"，點下方綠色按鈕下載。"+narrationNote : "<b>試做版匯出完成！</b>影片帶浮水印，點下方綠色按鈕下載；滿意後可儲值解鎖。" +
+setStatus(wasUnlocked ? "<b>匯出完成！</b>已扣 1 支額度，剩餘 "+credits()+" 支"+(narrationBlob?"，含旁白":"")+"，點下方綠色按鈕下載。"+narrationNote : "<b>試做版匯出完成！</b>影片帶浮水印，點下方綠色按鈕下載；滿意後可儲值解鎖。" +
 (ext === "webm"? "（WebM 若無法上傳 IG，請用 iPhone Safari 再匯出一次取得 MP4）": ""));
 $("progBar").style.width = "100%";
 };
