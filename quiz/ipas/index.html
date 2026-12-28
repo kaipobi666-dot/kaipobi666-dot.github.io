@@ -124,4 +124,4 @@ $("redeem").onclick = async () => { try { const v = await client.redeem($("code"
   catch (e) { msg(e.message, "err"); } };
 $("signOut").onclick = async () => { await client.signOut(); location.reload(); };
 (async () => { try { await client.completeLogin(); } catch (e) { msg(e.message, "err"); } refresh(); })();
-</script></body></html>
+</script><script src="../shared/srs.js"></script></body></html>
