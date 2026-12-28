@@ -1,8 +1,9 @@
-// 一人一碼「規則版」正式前端（2026-12-21 發布）
-// Firebase compat SDK + Email 連結登入（免密碼）+ Firestore 規則強制一人一碼：
-// 碼綁信箱、最多 2 台裝置、同碼第二人兌換被拒、題庫金鑰只有權益有效者可讀。
-// 誠實限制：規則版擋一般轉傳；高手可繞（裝置 ID 前端產生、帳號整組借人、
-// 金鑰被有權益者讀出外流）。真防外流需 Blaze + Cloud Functions。
+// 一人一碼「輸入碼即開」前端（2026-12-28 改版，拿掉信箱登入連結）
+// Firebase 匿名登入（背景自動，使用者無感）+ Firestore 規則強制一人一碼：
+// 輸入解鎖碼即綁本裝置（上限 2 台），本裝置記住解鎖、下次自動開。
+// 碼本身即憑證（文件 ID = sha256(碼)，不知道碼猜不到文件）。
+// 誠實限制：規則版擋一般轉傳（裝置超限被拒）；拿到碼的人可在 2 台內使用、
+// 可移除舊裝置；高手可繞（裝置 ID 前端產生、金鑰被有權益者讀出外流）。
 
 export const FIREBASE_CONFIG = {"apiKey":"AIzaSyCYxmOS4zaGVy8uBFR8JvQZR--twzbXzUw","authDomain":"kaibo-license.firebaseapp.com","projectId":"kaibo-license","storageBucket":"kaibo-license.firebasestorage.app","messagingSenderId":"416745967426","appId":"1:416745967426:web:e5b9ba675ffecd57ef42db"};
 
@@ -25,7 +26,6 @@ class FirebaseBackend {
     this.auth = firebase.auth();
     this.db = firebase.firestore();
     this.FV = firebase.firestore.FieldValue;
-    // 等 auth 狀態恢復（重載時 currentUser 一開始是 null，不能直接判未登入）
     this._ready = new Promise((resolve) => {
       const off = this.auth.onAuthStateChanged(() => { off(); resolve(); });
     });
@@ -34,6 +34,13 @@ class FirebaseBackend {
     const u = this.auth.currentUser;
     return u ? { email: u.email, uid: u.uid } : null;
   }
+  // 背景匿名登入：不用信箱、不用密碼，使用者只輸入解鎖碼
+  async ensureAuth() {
+    await this._ready;
+    if (!this.auth.currentUser) await this.auth.signInAnonymously();
+    return this.auth.currentUser;
+  }
+  // 舊版相容（頁面已不使用信箱登入）
   async sendLoginLink(email) {
     await this.auth.sendSignInLinkToEmail(email,
       { url: location.origin + location.pathname, handleCodeInApp: true });
@@ -50,15 +57,54 @@ class FirebaseBackend {
     history.replaceState(null, "", location.pathname);
     return { email: cred.user.email, uid: cred.user.uid };
   }
-  async signOut() { await this.auth.signOut(); }
-
-  async redeem(code) {
+  // Google 一鍵登入（主）/ Apple 登入（輔）：匿名帳號先 link 保留既有解鎖，
+  // 已有帳號則直接登入；登入後 verify() 以 uid 查授權自動開。
+  async _signInProvider(provider) {
     await this._ready;
+    const cur = this.auth.currentUser;
+    try {
+      if (cur && cur.isAnonymous) await cur.linkWithPopup(provider);
+      else await this.auth.signInWithPopup(provider);
+    } catch (e) {
+      if (e.code === "auth/credential-already-in-use" && e.credential)
+        await this.auth.signInWithCredential(e.credential);
+      else if (e.code === "auth/operation-not-allowed")
+        throw new Error("此登入方式尚未開通，請先用解鎖碼");
+      else throw e;
+    }
+    return this.verify();
+  }
+  signInGoogle() {
+    return this._signInProvider(new firebase.auth.GoogleAuthProvider());
+  }
+  signInApple() {
+    const p = new firebase.auth.OAuthProvider("apple.com");
+    p.addScope("email"); p.addScope("name");
+    return this._signInProvider(p);
+  }
+  async signOut() {
+    localStorage.removeItem(this._hashKey());
+    await this.auth.signOut();
+  }
+  _hashKey() { return `licenseHash_${this.product}`; }
+  _storedHash() { return localStorage.getItem(this._hashKey()); }
+  _deviceEntry() {
+    return { firstSeen: firebase.firestore.Timestamp.now(),
+             label: navigator.userAgent.slice(0, 60) };
+  }
+  async _ensureEntitlement(hash) {
     const user = this.auth.currentUser;
-    if (!user) throw new Error("請先用信箱登入，再兌換解鎖碼");
-    const hash = await codeHash(code);
+    await this.db.collection("entitlements").doc(`${user.uid}_${this.product}`).set({
+      uid: user.uid, email: user.email || null, product: this.product,
+      licenseHash: hash, createdAt: this.FV.serverTimestamp(),
+    });
+  }
+  // 共用檢查：授權文件 -> 裝置綁定 -> 權益索引
+  async _activate(hash) {
+    const user = this.auth.currentUser;
     const licRef = this.db.collection("licenses").doc(hash);
-    // 第一段：交易內只綁定授權（規則情況一 unused -> active）
+    const dev = deviceId();
+    let result = null;
     await this.db.runTransaction(async (tx) => {
       const snap = await tx.get(licRef);
       if (!snap.exists) throw new Error("解鎖碼不正確，請確認後再輸入一次");
@@ -66,64 +112,75 @@ class FirebaseBackend {
       if (lic.product !== this.product)
         throw new Error("這組解鎖碼不是這個產品的，請確認購買的商品");
       if (lic.status === "revoked") throw new Error("此解鎖碼已停用，請聯絡賣家");
-      if (lic.uid && lic.uid !== user.uid)
-        throw new Error("此解鎖碼已被其他帳號綁定，無法轉用（一人一碼）");
+      const expiresAt = lic.expiresAt ? lic.expiresAt.toMillis() : null;
+      if (lic.status === "active" && expiresAt && expiresAt <= Date.now()) {
+        result = { ok: false, reason: "expired", expiresAt }; return;
+      }
+      const devices = lic.devices || {};
       if (lic.status === "unused") {
         tx.update(licRef, {
-          status: "active", uid: user.uid, email: user.email,
+          status: "active", uid: user.uid, email: user.email || null,
           redeemedAt: this.FV.serverTimestamp(),
           expiresAt: lic.durationDays == null ? null
             : firebase.firestore.Timestamp.fromMillis(Date.now() + lic.durationDays * DAY),
-          devices: { [deviceId()]: {
-            firstSeen: firebase.firestore.Timestamp.now(),
-            label: navigator.userAgent.slice(0, 60) } },
+          devices: { [dev]: this._deviceEntry() },
         });
+        result = { ok: true, devices: [dev], maxDevices: lic.maxDevices,
+                   expiresAt: lic.durationDays == null ? null : Date.now() + lic.durationDays * DAY };
+      } else if (devices[dev]) {
+        result = { ok: true, devices: Object.keys(devices),
+                   maxDevices: lic.maxDevices, expiresAt };
+      } else if (Object.keys(devices).length >= lic.maxDevices) {
+        result = { ok: false, reason: "device-limit",
+                   devices: Object.keys(devices), maxDevices: lic.maxDevices, expiresAt };
+      } else {
+        tx.update(licRef, { [`devices.${dev}`]: this._deviceEntry() });
+        result = { ok: true, devices: [...Object.keys(devices), dev],
+                   maxDevices: lic.maxDevices, expiresAt };
       }
     });
-    // 第二段：授權已生效後再寫權益索引（規則以 get() 回查授權，
-    // 若與綁定放同一交易，規則看到的是交易前 uid=null 會拒絕）
-    await this.db.collection("entitlements").doc(`${user.uid}_${this.product}`).set({
-      uid: user.uid, email: user.email, product: this.product,
-      licenseHash: hash, createdAt: this.FV.serverTimestamp(),
-    });
-    return this.verify();
+    if (result.ok) await this._ensureEntitlement(hash);
+    return { ...result, currentDevice: dev };
   }
-
-  async _myLicense() {
-    const user = this.auth.currentUser;
-    const q = await this.db.collection("licenses")
-      .where("uid", "==", user.uid).where("product", "==", this.product).get();
-    return q.docs.find((d) => d.data().status === "active") || null;
+  async redeem(code) {
+    if (!normCode(code)) throw new Error("請輸入解鎖碼");
+    await this.ensureAuth();
+    const hash = await codeHash(code);
+    const v = await this._activate(hash);
+    if (v.ok || v.reason === "device-limit")
+      localStorage.setItem(this._hashKey(), hash); // 記住本裝置，下次自動開
+    return v;
   }
   async verify() {
-    await this._ready;
-    if (!this.auth.currentUser) return { ok: false, reason: "not-logged-in" };
-    const doc = await this._myLicense();
-    if (!doc) return { ok: false, reason: "no-license" };
-    const lic = doc.data();
-    const expiresAt = lic.expiresAt ? lic.expiresAt.toMillis() : null;
-    if (expiresAt && expiresAt <= Date.now())
-      return { ok: false, reason: "expired", expiresAt };
-    const dev = deviceId();
-    if (!lic.devices[dev]) {
-      if (Object.keys(lic.devices).length >= lic.maxDevices)
-        return { ok: false, reason: "device-limit",
-                 devices: Object.keys(lic.devices), maxDevices: lic.maxDevices, expiresAt };
-      await doc.ref.update({ [`devices.${dev}`]: {
-        firstSeen: firebase.firestore.Timestamp.now(),
-        label: navigator.userAgent.slice(0, 60) } });
-      lic.devices[dev] = true;
+    await this.ensureAuth();
+    const hash = this._storedHash();
+    if (hash) {
+      try { return await this._activate(hash); }
+      catch (e) { return { ok: false, reason: "no-license" }; }
     }
-    return { ok: true, expiresAt, devices: Object.keys(lic.devices),
-             maxDevices: lic.maxDevices, currentDevice: dev };
+    // 舊版信箱登入使用者：以 uid 查既有授權，查到就記住
+    const user = this.auth.currentUser;
+    if (user && !user.isAnonymous) {
+      const q = await this.db.collection("licenses")
+        .where("uid", "==", user.uid).where("product", "==", this.product).get();
+      const doc = q.docs.find((d) => d.data().status === "active");
+      if (doc) {
+        localStorage.setItem(this._hashKey(), doc.id);
+        return this._activate(doc.id);
+      }
+    }
+    return { ok: false, reason: "no-license" };
   }
   async removeDevice(oldDeviceId) {
-    const doc = await this._myLicense();
-    if (!doc) throw new Error("找不到授權");
-    await doc.ref.update({ [`devices.${oldDeviceId}`]: this.FV.delete() });
+    await this.ensureAuth();
+    const hash = this._storedHash();
+    if (!hash) throw new Error("請先輸入解鎖碼");
+    await this.db.collection("licenses").doc(hash)
+      .update({ [`devices.${oldDeviceId}`]: this.FV.delete() });
     return this.verify();
   }
   async contentKey() {
+    await this.ensureAuth();
     const snap = await this.db.collection("contentKeys").doc(this.product).get();
     if (!snap.exists) throw new Error("尚未開通此科目");
     return snap.data().key;
@@ -135,10 +192,10 @@ export function createLicenseClient(product) {
 }
 
 export const REASON_TEXT = {
-  "not-logged-in": "請先用購買時留的信箱登入",
-  "no-license": "此帳號尚未兌換解鎖碼，請輸入購買後收到的一人一碼",
+  "not-logged-in": "請輸入購買後收到的一人一碼",
+  "no-license": "請輸入購買後收到的一人一碼解鎖",
   "expired": "使用期限已到期，續購後輸入新的一人一碼即可繼續",
-  "device-limit": "已綁定 2 台裝置（上限）。換機請先移除一台舊裝置，再重新開啟",
+  "device-limit": "已綁定 2 台裝置（上限）。移除一台舊裝置後，這台就能加入",
 };
 export const fmtExpiry = (ts) => ts
   ? `使用期限至 ${new Date(ts).toLocaleDateString("zh-TW")}`
