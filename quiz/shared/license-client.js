@@ -179,6 +179,33 @@ class FirebaseBackend {
       .update({ [`devices.${oldDeviceId}`]: this.FV.delete() });
     return this.verify();
   }
+
+  // 設定頁用：讀本產品授權文件（裝置清單/期限），不觸發綁定
+  async licenseInfo() {
+    await this.ensureAuth();
+    const hash = this._storedHash();
+    if (!hash) return null;
+    const snap = await this.db.collection("licenses").doc(hash).get();
+    if (!snap.exists) return null;
+    const lic = snap.data();
+    const devices = {};
+    for (const [id, v] of Object.entries(lic.devices || {}))
+      devices[id] = { label: (v && v.label) || "",
+        firstSeen: v && v.firstSeen && v.firstSeen.toMillis ? v.firstSeen.toMillis() : null };
+    return { product: lic.product, status: lic.status, devices,
+      maxDevices: lic.maxDevices,
+      expiresAt: lic.expiresAt ? lic.expiresAt.toMillis() : null,
+      currentDevice: deviceId() };
+  }
+  // 設定頁用：移除裝置（不自動重綁）；移除本裝置同時清本機解鎖記憶
+  async detachDevice(devId) {
+    await this.ensureAuth();
+    const hash = this._storedHash();
+    if (!hash) throw new Error("請先輸入解鎖碼");
+    await this.db.collection("licenses").doc(hash)
+      .update({ [`devices.${devId}`]: this.FV.delete() });
+    if (devId === deviceId()) localStorage.removeItem(this._hashKey());
+  }
   async contentKey() {
     await this.ensureAuth();
     const snap = await this.db.collection("contentKeys").doc(this.product).get();

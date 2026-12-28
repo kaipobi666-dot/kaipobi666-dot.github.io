@@ -1,0 +1,139 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>設定｜題庫大補帖</title><meta name="theme-color" content="#281A14">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#281A14;color:#FFF7EC;padding:calc(20px + env(safe-area-inset-top)) 18px 40px;max-width:640px;margin:auto}
+h1{font-size:28px;margin:8px 0 4px}h2{font-size:18px;margin:0 0 10px;color:#281A14}
+.card{background:#FFF7EC;color:#281A14;border-radius:20px;padding:18px 20px;margin:14px 0;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.card p{margin:6px 0;color:#6b5546;line-height:1.65;font-size:15px}
+.back{display:inline-block;background:#FFF7EC;color:#281A14;padding:9px 14px;border-radius:999px;font-size:14px;text-decoration:none;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-top:1px solid #f0e2d0}
+.row:first-of-type{border-top:0}
+.row b{font-size:16px}.row small{display:block;color:#8a6d5a;margin-top:2px;line-height:1.5}
+.tag{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.ok{background:#e6f4ea;color:#1e7d32}.lock{background:#f3e7d8;color:#8a6d5a}
+button{border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer}
+.btn{background:#FF7453;color:#fff;width:100%;margin-top:8px}
+.btn.alt{background:#fff;color:#b3543a;border:2px solid #f0e2d0}
+.btn.danger{background:#e03e2d;color:#fff}
+.small{padding:8px 12px;font-size:13px;background:#fff;color:#e03e2d;border:2px solid #f0c9c4;white-space:nowrap}
+a.enter{color:#b3543a;font-weight:700;text-decoration:none;white-space:nowrap}
+#msg{min-height:22px;font-size:14px;line-height:1.6;margin-top:8px}#msg.err{color:#ffb4a2}#msg.ok{color:#9fe8ae}
+.dev{font-size:14px;color:#6b5546;line-height:1.6}
+.cur{color:#1e7d32;font-weight:700}
+</style></head><body>
+<a class="back" href="../">← 題庫大補帖</a>
+<h1>⚙️ 設定</h1>
+
+<div class="card"><h2>帳號狀態</h2><div id="account"><p>讀取中…</p></div>
+<button class="btn alt" id="googleLogin">Google 一鍵登入（記住購買）</button>
+<button class="btn alt" id="appleLogin">Apple 登入</button>
+<p>登入後輸入解鎖碼會綁定帳號，換手機登入同帳號自動開；不登入也能輸碼直接開（本裝置記住）。</p></div>
+
+<div class="card"><h2>已購／已解鎖科目</h2><div id="subjects"><p>讀取中…</p></div></div>
+
+<div class="card"><h2>裝置管理</h2><div id="devices"><p>讀取中…</p></div>
+<p>每組一人一碼最多綁 2 台裝置。移除舊裝置後，新裝置輸入同一組碼就能加入。</p></div>
+
+<div class="card"><h2>登出</h2>
+<p>登出會清除本裝置的登入與全部科目解鎖記憶（授權本身不消失）。之後輸入解鎖碼、或登入已綁定的 Google／Apple 帳號即可恢復。</p>
+<button class="btn danger" id="signOut">登出並清除本裝置解鎖</button></div>
+
+<div class="card"><h2>免責聲明</h2>
+<p>本產品為個人備考心得分享筆記，非官方授權、非官方教材，題目為個人整理／原創練習，不保證考試通過或取得認證。考試範圍、法規與制度以各主辦單位官方最新公告為準；作答與應考請自行核對官方資訊。</p>
+<p>一人一碼僅供購買者本人使用，最多綁定 2 台裝置，請勿轉售或公開分享解鎖碼。</p></div>
+
+<div id="msg"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script type="module">
+import { createLicenseClient, fmtExpiry, deviceId } from "../shared/license-client.js";
+const $ = (id) => document.getElementById(id);
+const SUBJECTS = [
+  ["ipas", "iPAS AI應用規劃師初級", "../ipas/"],
+  ["ipas-mid", "iPAS AI應用規劃師中級", "../ipas-mid/"],
+  ["iiiai", "人工智慧工程素養認證", "../iiiai/"],
+  ["genai", "生成式AI能力認證", "../genai/"],
+  ["aiatc", "AI素養認證", "https://kaipobi666-dot.github.io/aiatc-notes/"],
+  ["osh-b", "職安乙級", "../osh/"],
+  ["reb", "不動產經紀人", "../reb/"],
+  ["nurse", "護理師", "../nurse/"],
+  ["catering", "中餐烹調丙級", "../catering/"],
+  ["forklift", "堆高機操作單一級", "../forklift/"],
+];
+if (typeof firebase === "undefined") { document.getElementById("msg").textContent = "登入元件載入失敗，請檢查網路後重新整理"; document.getElementById("msg").className = "err"; throw new Error("firebase sdk not loaded"); }
+const clients = Object.fromEntries(SUBJECTS.map(([p]) => [p, createLicenseClient(p)]));
+const anyClient = clients[SUBJECTS[0][0]];
+function msg(t, ok) { $("msg").textContent = t; $("msg").className = ok ? "ok" : "err"; }
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function devName(label) {
+  const l = label || "";
+  if (/iPhone/.test(l)) return "iPhone";
+  if (/iPad/.test(l)) return "iPad";
+  if (/Android/.test(l)) return "Android 手機";
+  if (/Macintosh/.test(l)) return "Mac";
+  if (/Windows/.test(l)) return "Windows 電腦";
+  return "裝置";
+}
+
+async function render() {
+  await anyClient.ensureAuth();
+  const u = anyClient.auth.currentUser;
+  const providers = (u.providerData || []).map((p) => p.providerId);
+  let who;
+  if (u.isAnonymous) who = "<p><b>未登入帳號</b>（輸碼模式）</p><p>本裝置靠解鎖碼記住已購科目；登入 Google／Apple 後綁定，換手機不丟。</p>";
+  else who = `<p><b>已登入</b>${u.email ? "：" + esc(u.email) : ""}</p><p>登入方式：${providers.includes("google.com") ? "Google" : providers.includes("apple.com") ? "Apple" : esc(providers.join("、") || "帳號")}</p>`;
+  $("account").innerHTML = who;
+
+  const infos = {};
+  await Promise.all(SUBJECTS.map(async ([p]) => {
+    try { infos[p] = await clients[p].licenseInfo(); } catch { infos[p] = null; }
+  }));
+  $("subjects").innerHTML = SUBJECTS.map(([p, name, href]) => {
+    const i = infos[p];
+    const unlocked = i && i.status === "active";
+    return `<div class="row"><div><b>${name}</b>${unlocked ? `<small>${fmtExpiry(i.expiresAt)}</small>` : ""}</div>` +
+      (unlocked ? `<span class="tag ok">已解鎖</span><a class="enter" href="${href}">進入刷題</a>`
+                : `<span class="tag lock">未解鎖</span><a class="enter" href="${href}">去解鎖</a>`) + `</div>`;
+  }).join("");
+
+  const me = deviceId();
+  const blocks = SUBJECTS.filter(([p]) => infos[p] && Object.keys(infos[p].devices).length)
+    .map(([p, name]) => {
+      const i = infos[p];
+      const rows = Object.entries(i.devices).map(([id, d]) =>
+        `<div class="row"><div class="dev">${devName(d.label)}${id === me ? ' <span class="cur">（本裝置）</span>' : ""}` +
+        `${d.firstSeen ? `<small>加入：${new Date(d.firstSeen).toLocaleDateString("zh-TW")}</small>` : ""}</div>` +
+        `<button class="small" data-remove="${p}|${id}">移除</button></div>`).join("");
+      return `<p style="margin-top:14px"><b>${name}</b>（${Object.keys(i.devices).length}/${i.maxDevices} 台）</p>${rows}`;
+    });
+  $("devices").innerHTML = blocks.length ? blocks.join("")
+    : "<p>尚無已綁定裝置。購買後在科目頁輸入一人一碼，本裝置會自動綁定。</p>";
+  document.querySelectorAll("[data-remove]").forEach((b) => b.onclick = async () => {
+    const [p, id] = b.dataset.remove.split("|");
+    if (!confirm(id === me ? "移除本裝置後，這科在本裝置會鎖回，需重新輸入解鎖碼。確定？" : "確定移除這台裝置？")) return;
+    b.disabled = true;
+    try { await clients[p].detachDevice(id); msg("裝置已移除", true); await render(); }
+    catch (e) { msg("移除失敗：" + e.message); b.disabled = false; }
+  });
+}
+
+$("googleLogin").onclick = async () => {
+  try { await anyClient.signInGoogle(); msg("Google 登入完成", true); await render(); }
+  catch (e) { msg(e.message || "登入失敗"); }
+};
+$("appleLogin").onclick = async () => {
+  try { await anyClient.signInApple(); msg("Apple 登入完成", true); await render(); }
+  catch (e) { msg(e.message || "登入失敗"); }
+};
+$("signOut").onclick = async () => {
+  if (!confirm("登出並清除本裝置全部科目解鎖記憶？")) return;
+  for (const k of Object.keys(localStorage))
+    if (k.startsWith("licenseHash_")) localStorage.removeItem(k);
+  try { await anyClient.auth.signOut(); } catch {}
+  msg("已登出，本裝置解鎖已清除", true);
+  await render();
+};
+render().catch((e) => msg("讀取失敗，請檢查網路後重新整理：" + e.message));
+</script></body></html>
