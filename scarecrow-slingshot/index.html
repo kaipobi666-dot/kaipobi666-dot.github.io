@@ -399,7 +399,7 @@ const L=(zh,en)=>isEN()?en:zh;
 const CHAPTER_EN=[{name:'Blood Moon Farm',boss:'Demon King'},{name:'Bone Wasteland',boss:'Skeleton Warlord'},{name:'Demon Nest',boss:'Hell Sovereign'}];
 const chapterName=c=>isEN()?CHAPTER_EN[CHAPTERS.indexOf(c)].name:c.name;
 const chapterBoss=c=>isEN()?CHAPTER_EN[CHAPTERS.indexOf(c)].boss:c.boss;
-const enemyLabel=type=>L(ETYPES[type].label,{ghost:'Ghost',skeleton:'Skeleton',demon:'Demon',boss:'Demon King'}[type]||type);
+const enemyLabel=type=>L(ETYPES[type].label,{ghost:'Ghost',skeleton:'Fallen Knight',demon:'Shadow Mage',boss:'Demon King'}[type]||type);
 const tierLabel=label=>L(label,{'破格':'Broken','S 級':'S Tier','A 級':'A Tier','B 級':'B Tier','C 級':'C Tier','D 級':'D Tier','情境':'Situational'}[label]||label);
 const skillName=u=>isEN()&&SKILL_EN[u.id]?SKILL_EN[u.id][0]:u.name;
 const skillDesc=u=>isEN()&&SKILL_EN[u.id]?SKILL_EN[u.id][1]:u.desc;
@@ -826,8 +826,8 @@ swiftarrow:['Gale Stone','Projectile speed +40%, fire rate +10%']};
 // ---------- 敵人定義（定位/血/速不同） ----------
 const ETYPES={
   ghost:   {hp:30, speed:62, r:13,dmg:9, xp:1,seed:2,label:'幽靈'},   // 飄移穿梭衝刺
-  skeleton:{hp:105,speed:38, r:17,dmg:18,xp:3,seed:5,label:'骷髏'},   // 坦、骨刀衝撞
-  demon:   {hp:64, speed:44, r:15,dmg:11,xp:2,seed:5,label:'惡魔'},   // 遠程火球
+  skeleton:{hp:105,speed:38, r:17,dmg:18,xp:3,seed:5,label:'墮落騎士'},   // 坦、骨刀衝撞
+  demon:   {hp:64, speed:44, r:15,dmg:11,xp:2,seed:5,label:'暗影法師'},   // 遠程火球
   boss:    {hp:1100,speed:32,r:34,dmg:24,xp:20,seed:80,label:'惡魔王'},
 };
 function makeTraps(room){
@@ -2418,10 +2418,11 @@ applyLanguage();
 <script type="module">
 // ===== 融合版3D戰鬥層（2026-12-25）=====
 // 2D系統全保留（102技能/商城/武器/章節/存檔/邏輯）；戰鬥場景換3D模型，同步同一份 G 狀態。
-// 模型：主角/幽靈/骷髏/Boss=Tripo H2.5；小惡魔/農場道具=Mint/Kenney CC0（證據 assets/evidence/）。
+// 模型：主角/幽靈/Boss=Tripo H2.5；騎士/法師=OpenGame（減面17k、走路/待機/攻擊動畫，授權見 assets/evidence/OPENGAME-LICENSE.md）；農場道具=Mint/Kenney CC0。
 // GLB 以 .glb.b64 文字檔發布（GitHub連接器僅UTF-8），執行時解碼；載入失敗自動退回2D繪製不白屏。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 const G = window.__game;
 const cv3d = document.getElementById('cv3d');
 const renderer = new THREE.WebGLRenderer({canvas:cv3d, antialias:true});
@@ -2457,7 +2458,7 @@ ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);})();
 // 座標映射：2D (0..390, 0..844) -> 3D X/Z
 const X2=x=>(x-195)/39, Z2=y=>(y-422)/39;
 // 模型載入（.b64 解碼）
-const HEIGHT={hero:1.9,ghost:1.25,skeleton:1.75,demon:1.45,boss:3.4,fence:.95,haystack:.7,tree:3.4,pumpkin:.6};
+const HEIGHT={hero:1.9,ghost:1.25,skeleton:1.75,demon:1.45,boss:3.4,fence:.95,haystack:.7,tree:3.4,pumpkin:.6,knight:2.25,mage:2.1};
 const TINT={haystack:0xf0be4a,fence:0xcfa87e};
 const templates={};
 const manager=new THREE.LoadingManager();
@@ -2475,14 +2476,30 @@ async function loadModel(name){
   const wrap=new THREE.Group();wrap.add(root);
   wrap.traverse(o=>{if(o.isMesh){o.castShadow=true;const m=o.material;
     if(m){m.metalness=0;m.roughness=.85;if(m.map)m.color.set(TINT[name]||0xffffff);
-    m.normalMap=null;m.metalnessMap=null;m.roughnessMap=null;m.needsUpdate=true;}}});
-  templates[name]=wrap;return wrap;
+    m.normalMap=null;m.metalnessMap=null;m.roughnessMap=null;if(name==='knight'||name==='mage')m.aoMap=null;m.needsUpdate=true;}}});
+  templates[name]=wrap;templates[name+'__clips']=g.animations||[];return wrap;
 }
+const ANIMATED={knight:{idle:'sword_and_shield_idle',walk:'standard_walk',attack:'sword_and_shield_attack'},
+  mage:{idle:'magic_idle',walk:'standard_walk',attack:'magic_1h_forward'}};
 function cloneModel(name){
   const t=templates[name];if(!t)return null;
-  const c=t.clone(true);
-  c.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});
+  const c=ANIMATED[name]?skeletonClone(t):t.clone(true);
+  c.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.frustumCulled=false;}});
+  if(ANIMATED[name]){
+    const mixer=new THREE.AnimationMixer(c);const actions={};
+    for(const [key,clipName] of Object.entries(ANIMATED[name])){
+      const clip=(templates[name+'__clips']||[]).find(a=>a.name===clipName);
+      if(clip)actions[key]=mixer.clipAction(clip);
+    }
+    c.userData.mixer=mixer;c.userData.actions=actions;c.userData.current=null;
+    if(actions.walk){actions.walk.play();c.userData.current='walk';}
+  }
   return c;
+}
+function setAnim(m,key){
+  const u=m.userData;if(!u.mixer||u.current===key||!u.actions[key])return;
+  const prev=u.actions[u.current];u.actions[key].reset().fadeIn(.18).play();
+  if(prev)prev.fadeOut(.18);u.current=key;
 }
 // 場景道具（農場邊界）
 function placeProps(){
@@ -2519,13 +2536,15 @@ function sync(){
   for(const e of G.enemies){
     if(e.dead)continue;seen.add(e);
     let m=enemyMeshes.get(e);
-    if(!m){m=cloneModel(e.type==='boss'?'boss':e.type);if(!m)continue;enemyMeshes.set(e,m);scene.add(m);}
-    const bob=e.type==='ghost'? .35+Math.sin(G.time*3+e.seedPhase)*.12 : Math.abs(Math.sin(G.time*6+e.seedPhase))*.06;
+    if(!m){const modelName=e.type==='boss'?'boss':e.type==='skeleton'?'knight':e.type==='demon'?'mage':e.type;m=cloneModel(modelName);if(!m)continue;enemyMeshes.set(e,m);scene.add(m);}
+    const animated=!!m.userData.mixer;
+    const bob=e.type==='ghost'? .35+Math.sin(G.time*3+e.seedPhase)*.12 : animated?0:Math.abs(Math.sin(G.time*6+e.seedPhase))*.06;
     m.position.set(X2(e.x),bob,Z2(e.y));
-    m.rotation.y=(e.x<p.x)?.45:-.45;
+    m.rotation.y=animated?Math.atan2(p.x-e.x,p.y-e.y):(e.x<p.x)?.45:-.45;
+    if(animated){const d=Math.hypot(p.x-e.x,p.y-e.y);setAnim(m,d<78?'attack':'walk');m.userData.mixer.update(1/60);}
     const spawn=e.spawnT!==undefined?Math.min(1,e.spawnT):1;
     m.scale.setScalar(spawn*(e.flash>0?1.12:1));
-    m.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissive.setRGB(e.flash>0?.9:0,e.flash>0?.25:0,e.flash>0?.2:0);});
+    m.traverse(o=>{if(o.isMesh&&o.material.emissive){const base=m.userData.mixer?.045:0;o.material.emissive.setRGB(e.flash>0?.9:base,e.flash>0?.25:base*.9,e.flash>0?.2:base*1.1);}});
   }
   for(const [e,m] of enemyMeshes)if(!seen.has(e)){scene.remove(m);enemyMeshes.delete(e);}
   // 盟友（骷髏模型）
@@ -2579,7 +2598,7 @@ window.__fused3d={get ready(){return !!window.__fused3dReady;},get fps(){return 
   try{
     const cm=await (await fetch('assets/models/colormap.png.b64')).text();
     window.__colormapDataUrl='data:image/png;base64,'+cm.replace(/\s/g,'');
-    await Promise.all(['hero','ghost','skeleton','demon','boss','fence','haystack','tree','pumpkin']
+    await Promise.all(['hero','ghost','skeleton','knight','mage','boss','fence','haystack','tree','pumpkin']
       .map(n=>loadModel(n==='hero'?'scarecrow':n).then(w=>{templates[n]=w;})));
     placeProps();
     window.__fused3dReady=true;
