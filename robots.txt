@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 Sitemap: https://kaipobi666-dot.github.io/sitemap.xml
+Sitemap: https://kaipobi666-dot.github.io/quiz/sitemap.xml
