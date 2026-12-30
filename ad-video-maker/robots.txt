@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://xiaobo-video.pages.dev/sitemap.xml

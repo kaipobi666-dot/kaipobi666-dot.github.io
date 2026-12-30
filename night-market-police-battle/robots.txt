@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://night-market-police.pages.dev/sitemap.xml

@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
-Sitemap: https://kaipobi666-dot.github.io/sitemap.xml
-Sitemap: https://kaipobi666-dot.github.io/quiz/sitemap.xml
+Sitemap: https://kaibo-quiz.pages.dev/sitemap.xml
+Sitemap: https://xiaobo-video.pages.dev/sitemap.xml
+Sitemap: https://daizuo-service.pages.dev/sitemap.xml
+Sitemap: https://scarecrow-slingshot.pages.dev/sitemap.xml
+Sitemap: https://night-market-police.pages.dev/sitemap.xml
