@@ -1,8 +1,8 @@
 // 一人一碼「輸入碼即開」前端（2026-12-28 改版，拿掉信箱登入連結）
 // Firebase 匿名登入（背景自動，使用者無感）+ Firestore 規則強制一人一碼：
-// 輸入解鎖碼即綁本裝置（上限 2 台），本裝置記住解鎖、下次自動開。
+// 輸入解鎖碼即綁本裝置（上限 1 台），本裝置記住解鎖、下次自動開。
 // 碼本身即憑證（文件 ID = sha256(碼)，不知道碼猜不到文件）。
-// 誠實限制：規則版擋一般轉傳（裝置超限被拒）；拿到碼的人可在 2 台內使用、
+// 誠實限制：規則版擋一般轉傳（裝置超限被拒）；拿到碼的人只能在 1 台使用、
 // 可移除舊裝置；高手可繞（裝置 ID 前端產生、金鑰被有權益者讀出外流）。
 
 export const FIREBASE_CONFIG = {"apiKey":"AIzaSyCYxmOS4zaGVy8uBFR8JvQZR--twzbXzUw","authDomain":"kaibo-license.firebaseapp.com","projectId":"kaibo-license","storageBucket":"kaibo-license.firebasestorage.app","messagingSenderId":"416745967426","appId":"1:416745967426:web:e5b9ba675ffecd57ef42db"};
@@ -222,7 +222,7 @@ export const REASON_TEXT = {
   "not-logged-in": "請輸入購買後收到的一人一碼",
   "no-license": "請輸入購買後收到的一人一碼解鎖",
   "expired": "使用期限已到期，續購後輸入新的一人一碼即可繼續",
-  "device-limit": "已綁定 2 台裝置（上限）。移除一台舊裝置後，這台就能加入",
+  "device-limit": "已綁定 1 台裝置（上限）。換手機請先移除舊裝置，這台就能加入；不會移除請聊聊客服",
 };
 export const fmtExpiry = (ts) => ts
   ? `使用期限至 ${new Date(ts).toLocaleDateString("zh-TW")}`
