@@ -43,13 +43,13 @@ button.alt{background:#fff;color:#b3543a;border:2px solid #f0e2d0}button:disable
 <div id="statusbar"></div><div id="quizRoot" hidden><div style="max-width:640px;margin:0 auto;padding:20px 16px 40px"><h1>📚 人工智慧工程素養認證</h1><p class="sub">AI倫理與社會影響125＋Python125＋人工智慧理論知識125＋技術應用125・共 500 題<br>原創練習題附解析・個人整理・非官方・不保證及格<br>正式考試：單選50題・60分鐘・70分合格（範圍依資策會公開頁）</p>
 <select id="subj"></select><div><button onclick="start(false)">章節練習</button><button onclick="start(true)">模擬考（隨機50題）</button><button class="alt" onclick="showWrong()">錯題本</button></div>
 <div id="box"></div></div></div>
-<a class="back" href="../">← 題庫大補帖</a><a class="back" style="left:auto;right:12px" href="../settings/">⚙️ 設定</a>
+<a class="back" href="https://kaibo-quiz.pages.dev/">← 題庫大補帖</a><a class="back" style="left:auto;right:12px" href="https://kaibo-quiz.pages.dev/settings/">⚙️ 設定</a>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="payload.js"></script>
 <script type="module">
-import { createLicenseClient, REASON_TEXT, fmtExpiry, deviceId } from "../shared/license-client.js";
+import { createLicenseClient, REASON_TEXT, fmtExpiry, deviceId } from "https://kaibo-quiz.pages.dev/shared/license-client.js";
 const PRODUCT = "iiiai", $ = (id) => document.getElementById(id);
 if (typeof firebase === "undefined") { $("msg").textContent = "登入元件載入失敗，請檢查網路後重新整理"; $("msg").className = "err"; throw new Error("firebase sdk not loaded"); }
 const client = createLicenseClient(PRODUCT);
@@ -89,14 +89,14 @@ async function refresh() {
 }
 const wireLogin=(id,fn)=>{const b=$(id);if(b)b.onclick=async()=>{try{msg('登入中…');const v=await fn();if(v&&v.ok)await enterApp(v);else msg('已登入，輸入解鎖碼後會綁定此帳號，下次登入自動開','ok')}catch(e){msg(e.message,'err')}}};
 wireLogin('googleLogin',()=>client.signInGoogle());wireLogin('appleLogin',()=>client.signInApple());
-$("redeem").onclick = async () => { try { const v = await client.redeem($("code").value);
+$("redeem").onclick = async () => { const btn=$("redeem"); btn.disabled=true; msg("兌換中，請稍候…"); try { const v = await client.redeem($("code").value);
     if (v.ok) enterApp(v);
     else if (v.reason === "device-limit") { showDevices(v.devices); msg(REASON_TEXT[v.reason], "err"); }
     else msg(REASON_TEXT[v.reason] || v.reason, "err"); }
-  catch (e) { msg(e.message, "err"); } };
+  catch (e) { msg(e.message, "err"); } finally { btn.disabled=false; } };
 $("signOut").onclick = async () => { await client.signOut(); location.reload(); };
 (async () => { try { await client.completeLogin(); } catch (e) { msg(e.message, "err"); } refresh(); })();
-</script><script src="../shared/srs.js"></script><!--SEO-LANDING-20261230--><style>.seo{max-width:640px;margin:26px auto 90px;padding:0 16px;line-height:1.75;font-size:15px}
+</script><script src="https://kaibo-quiz.pages.dev/shared/srs.js"></script><!--SEO-LANDING-20261230--><style>.seo{max-width:640px;margin:26px auto 90px;padding:0 16px;line-height:1.75;font-size:15px}
 .seo h2{font-size:19px;margin:22px 0 6px}.seo h3{font-size:16px;margin:16px 0 4px}
 .seo .crumb{font-size:13px;color:#8a6d5a}.seo a{color:#b3543a}
 .seo .trial{background:#fff;border:2px solid #f0e2d0;border-radius:16px;padding:18px;margin-top:12px}
