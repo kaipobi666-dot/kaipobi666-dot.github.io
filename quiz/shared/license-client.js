@@ -37,7 +37,10 @@ class FirebaseBackend {
   // 背景匿名登入：不用信箱、不用密碼，使用者只輸入解鎖碼
   async ensureAuth() {
     await this._ready;
-    if (!this.auth.currentUser) await this.auth.signInAnonymously();
+    if (!this.auth.currentUser) {
+      try { await this.auth.signInAnonymously(); }
+      catch (e) { throw friendlyError(e); }
+    }
     return this.auth.currentUser;
   }
   // 舊版相容（頁面已不使用信箱登入）
@@ -117,7 +120,23 @@ class FirebaseBackend {
         result = { ok: false, reason: "expired", expiresAt }; return;
       }
       const devices = lic.devices || {};
-      if (lic.status === "unused") {
+      // 帳號綁定（2027-01-01）：lic.email 非空 = 已綁 Google/Apple 帳號。
+      // 已綁他人帳號 -> 第二帳號不能搶綁；本人換裝置 -> 自動換綁本裝置；
+      // 舊匿名綁定（email 空）登入帳號後輸入碼 -> 升級綁帳號。
+      if (lic.status === "active" && lic.email && lic.uid !== user.uid) {
+        result = { ok: false, reason: "bound-other-account",
+                   devices: Object.keys(devices), maxDevices: lic.maxDevices, expiresAt };
+      } else if (lic.status === "active" && user.email && lic.uid === user.uid
+                 && (!devices[dev] || !lic.email)) {
+        tx.update(licRef, { email: user.email, devices: { [dev]: this._deviceEntry() } });
+        result = { ok: true, accountBound: true, devices: [dev],
+                   maxDevices: lic.maxDevices, expiresAt };
+      } else if (lic.status === "active" && user.email && !lic.email) {
+        tx.update(licRef, { uid: user.uid, email: user.email,
+                            devices: { [dev]: this._deviceEntry() } });
+        result = { ok: true, accountBound: true, devices: [dev],
+                   maxDevices: lic.maxDevices, expiresAt };
+      } else if (lic.status === "unused") {
         tx.update(licRef, {
           status: "active", uid: user.uid, email: user.email || null,
           redeemedAt: this.FV.serverTimestamp(),
@@ -146,7 +165,9 @@ class FirebaseBackend {
     if (!normCode(code)) throw new Error("請輸入解鎖碼");
     await this.ensureAuth();
     const hash = await codeHash(code);
-    const v = await this._activate(hash);
+    let v;
+    try { v = await this._activate(hash); }
+    catch (e) { throw friendlyError(e); }
     if (v.ok || v.reason === "device-limit")
       localStorage.setItem(this._hashKey(), hash); // 記住本裝置，下次自動開
     return v;
@@ -214,6 +235,18 @@ class FirebaseBackend {
   }
 }
 
+// 系統錯誤轉白話中文，不把英文錯誤碼丟給買家
+export function friendlyError(e) {
+  const s = String((e && (e.code || e.message)) || e || "");
+  if (/permission-denied|PERMISSION_DENIED|Permission denied/i.test(s))
+    return new Error("系統授權設定異常（不是你的碼有問題），請截圖傳蝦皮聊聊，賣家會立刻處理");
+  if (/network|offline|unavailable/i.test(s))
+    return new Error("網路不穩，請換網路或稍後再試一次");
+  if (/unauthorized-domain/i.test(s))
+    return new Error("此網址尚未授權登入，請改用賣家提供的連結，或截圖傳蝦皮聊聊");
+  return e instanceof Error ? e : new Error(s);
+}
+
 export function createLicenseClient(product) {
   return new FirebaseBackend(product, FIREBASE_CONFIG);
 }
@@ -222,7 +255,8 @@ export const REASON_TEXT = {
   "not-logged-in": "請輸入購買後收到的一人一碼",
   "no-license": "請輸入購買後收到的一人一碼解鎖",
   "expired": "使用期限已到期，續購後輸入新的一人一碼即可繼續",
-  "device-limit": "已綁定 1 台裝置（上限）。換手機請先移除舊裝置，這台就能加入；不會移除請聊聊客服",
+  "device-limit": "已綁定 1 台裝置（上限）。換手機請先移除舊裝置，這台就能加入；或先 Google 登入綁定帳號，之後換裝置登入自動開",
+  "bound-other-account": "這組解鎖碼已綁定其他 Google 帳號，請用購買時綁定的帳號登入；不是你的碼請聊聊客服",
 };
 export const fmtExpiry = (ts) => ts
   ? `使用期限至 ${new Date(ts).toLocaleDateString("zh-TW")}`
