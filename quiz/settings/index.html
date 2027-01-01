@@ -35,6 +35,13 @@ a.enter{color:#b3543a;font-weight:700;text-decoration:none;white-space:nowrap}
 <div class="card"><h2>裝置管理</h2><div id="devices"><p>讀取中…</p></div>
 <p>每組一人一碼綁 1 台裝置。移除舊裝置後，新裝置輸入同一組碼就能加入。</p></div>
 
+<div class="card"><h2>刷題進度轉移（舊網址→新網址）</h2>
+<p>進度存在瀏覽器本機，換網址不會自動跟過來。舊網址還在用：先在舊網址設定頁按「匯出進度」複製，再到新網址設定頁貼上按「匯入進度」。解鎖不用轉移：新網址輸入同一組一人一碼，或登入已綁定的 Google 帳號即可。</p>
+<textarea id="progData" rows="4" style="width:100%;border-radius:12px;padding:10px" placeholder="進度資料會出現在這裡"></textarea>
+<button class="btn alt" id="progExport">匯出進度</button>
+<button class="btn" id="progImport">匯入進度</button>
+<p id="progMsg"></p></div>
+
 <div class="card"><h2>登出</h2>
 <p>登出會清除本裝置的登入與全部科目解鎖記憶（授權本身不消失）。之後輸入解鎖碼、或登入已綁定的 Google／Apple 帳號即可恢復。</p>
 <button class="btn danger" id="signOut">登出並清除本裝置解鎖</button></div>
@@ -44,6 +51,12 @@ a.enter{color:#b3543a;font-weight:700;text-decoration:none;white-space:nowrap}
 <p>一人一碼僅供購買者本人使用，綁定 1 台裝置，請勿轉售或公開分享解鎖碼。</p></div>
 
 <div id="msg"></div>
+<script>
+(function(){var skip=/auth|token|email/i;
+document.getElementById('progExport').onclick=function(){var o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!skip.test(k))o[k]=localStorage.getItem(k);}var ta=document.getElementById('progData');ta.value=JSON.stringify(o);ta.select();try{navigator.clipboard.writeText(ta.value);}catch(e){}document.getElementById('progMsg').textContent='已匯出 '+Object.keys(o).length+' 項，請複製到新網址設定頁匯入。';};
+document.getElementById('progImport').onclick=function(){try{var o=JSON.parse(document.getElementById('progData').value);var n=0;Object.keys(o).forEach(function(k){if(!skip.test(k)&&typeof o[k]==='string'){localStorage.setItem(k,o[k]);n++;}});document.getElementById('progMsg').textContent='已匯入 '+n+' 項，重新整理後生效。';}catch(e){document.getElementById('progMsg').textContent='匯入失敗：資料格式不正確。';}};
+})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
