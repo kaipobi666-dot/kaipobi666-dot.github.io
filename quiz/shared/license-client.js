@@ -10,7 +10,13 @@
 // iOS Safari 跨站儲存分割擋掉 firebaseapp.com 的登入狀態（Google 登不進去
 // 根因之一）。只對已部署代理的 pages.dev 網域啟用；其他網域（github.io
 // 舊站/本機）維持 firebaseapp.com，不影響舊使用者。
-const SAME_ORIGIN_AUTH_HOSTS = ["kaibo-quiz.pages.dev", "iiiai-quiz.pages.dev"];
+// ⚠️ 啟用前置（未完成前不可加網域，否則 Google 會 redirect_uri_mismatch）：
+// 1) Google Cloud Console OAuth client 授權重新導向 URI 加
+//    https://kaibo-quiz.pages.dev/__/auth/handler（iiiai 同理）
+// 2) Apple Services ID Return URL 加同一條
+// 代理 Function 已部署（/__/auth/handler 實查已非 SPA fallback），
+// 上面兩步完成後把網域加回陣列即啟用同源 auth。
+const SAME_ORIGIN_AUTH_HOSTS = [];
 const _authDomain = (typeof location !== "undefined"
   && SAME_ORIGIN_AUTH_HOSTS.includes(location.hostname))
   ? location.hostname : "kaibo-license.firebaseapp.com";
