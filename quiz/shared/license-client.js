@@ -201,8 +201,10 @@ class FirebaseBackend {
       // 帳號綁定（2027-01-01）：lic.email 非空 = 已綁 Google/Apple 帳號。
       // 已綁他人帳號 -> 第二帳號不能搶綁；本人換裝置 -> 自動換綁本裝置；
       // 舊匿名綁定（email 空）登入帳號後輸入碼 -> 升級綁帳號。
-      if (lic.status === "active" && lic.email && user.email
-          && lic.email.toLowerCase() === user.email.toLowerCase()
+      if (lic.status === "active" && user.email
+          && ((lic.email && lic.email.toLowerCase() === user.email.toLowerCase())
+              || (Array.isArray(lic.emails)
+                  && lic.emails.some((e) => String(e).toLowerCase() === user.email.toLowerCase())))
           && lic.uid !== user.uid) {
         // 同信箱換 uid（Google↔Apple 同信箱、登入設定切換、帳號重建）：
         // 是同一個人，改綁目前 uid 並換成本裝置，不可判 bound-other 讓
@@ -274,9 +276,13 @@ class FirebaseBackend {
       this.db.collection("licenses")
         .where("uid", "==", user.uid).where("product", "==", this.product),
     ];
-    if (user.email) queries.push(
-      this.db.collection("licenses")
+    if (user.email) {
+      queries.push(this.db.collection("licenses")
         .where("email", "==", user.email).where("product", "==", this.product));
+      // 多信箱授權（管理員設定，如老闆 kai/torotyas/Apple 三帳號共用一組）
+      queries.push(this.db.collection("licenses")
+        .where("emails", "array-contains", user.email).where("product", "==", this.product));
+    }
     for (const q of queries) {
       try {
         const snap = await q.get();
