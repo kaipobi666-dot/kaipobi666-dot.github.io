@@ -37,9 +37,20 @@ class FirebaseBackend {
   // 背景匿名登入：不用信箱、不用密碼，使用者只輸入解鎖碼
   async ensureAuth() {
     await this._ready;
+    if (this.auth.currentUser) return this.auth.currentUser;
+    // Google/Apple popup 進行中不可同時匿名登入，兩邊搶 auth 狀態會
+    // 互相取消（cancelled-popup-request）或登入後又被匿名帳號蓋掉。
+    // （已登入時上面已 return，不會等到自己造成死結。）
+    if (this._signInPromise && !this._signInVerifying) {
+      try { await this._signInPromise; } catch {}
+    }
     if (!this.auth.currentUser) {
-      try { await this.auth.signInAnonymously(); }
-      catch (e) { throw friendlyError(e); }
+      if (!this._anonPromise) {
+        this._anonPromise = this.auth.signInAnonymously()
+          .catch((e) => { throw friendlyError(e); })
+          .finally(() => { this._anonPromise = null; });
+      }
+      await this._anonPromise;
     }
     return this.auth.currentUser;
   }
@@ -62,27 +73,63 @@ class FirebaseBackend {
   }
   // Google 一鍵登入（主）/ Apple 登入（輔）：匿名帳號先 link 保留既有解鎖，
   // 已有帳號則直接登入；登入後 verify() 以 uid 查授權自動開。
-  async _signInProvider(provider) {
+  // 同一時間只開一個 popup：連點、或 Google 未關就點 Apple，Firebase 會
+  // 取消前一個並丟 auth/cancelled-popup-request。進行中重複呼叫直接共用
+  // 同一個 promise，不再開第二個視窗互相衝突。
+  _signInProvider(provider) {
+    if (this._signInPromise) return this._signInPromise;
+    this._signInPromise = this._doSignInProvider(provider)
+      .finally(() => { this._signInPromise = null; });
+    return this._signInPromise;
+  }
+  async _doSignInProvider(provider) {
     await this._ready;
+    if (this._anonPromise) { try { await this._anonPromise; } catch {} }
     const cur = this.auth.currentUser;
     try {
       if (cur && cur.isAnonymous) await cur.linkWithPopup(provider);
       else await this.auth.signInWithPopup(provider);
     } catch (e) {
-      if (e.code === "auth/credential-already-in-use" && e.credential)
-        await this.auth.signInWithCredential(e.credential);
-      else if (e.code === "auth/operation-not-allowed")
+      const code = e && e.code;
+      if (code === "auth/credential-already-in-use"
+          || code === "auth/account-exists-with-different-credential") {
+        // 此帳號已存在（例如先用 Google 綁過、這次點 Apple，或反之）：
+        // 改登入既有帳號。Apple 的 e.credential 重用常被拒
+        // auth/invalid-credential（授權碼已用過），失敗就重新開一次
+        // popup 拿新授權，不把 invalid 英文錯誤丟給買家。
+        let recovered = false;
+        if (e.credential) {
+          try { await this.auth.signInWithCredential(e.credential); recovered = true; }
+          catch (e2) {
+            if (!/invalid-credential|invalid-verification|credential-already-in-use/.test(e2.code || ""))
+              throw friendlyError(e2);
+          }
+        }
+        if (!recovered) {
+          try { await this.auth.signInWithPopup(provider); }
+          catch (e3) { throw friendlyError(e3); }
+        }
+      } else if (code === "auth/provider-already-linked") {
+        // 已綁定此登入方式，視為已登入，直接查授權。
+      } else if (code === "auth/operation-not-allowed") {
         throw new Error("此登入方式尚未開通，請先用解鎖碼");
-      else throw e;
+      } else {
+        throw friendlyError(e);
+      }
     }
-    return this.verify();
+    this._signInVerifying = true;
+    try { return await this.verify(); }
+    finally { this._signInVerifying = false; }
   }
   signInGoogle() {
-    return this._signInProvider(new firebase.auth.GoogleAuthProvider());
+    const p = new firebase.auth.GoogleAuthProvider();
+    p.setCustomParameters({ prompt: "select_account" });
+    return this._signInProvider(p);
   }
   signInApple() {
     const p = new firebase.auth.OAuthProvider("apple.com");
     p.addScope("email"); p.addScope("name");
+    p.setCustomParameters({ locale: "zh_TW" });
     return this._signInProvider(p);
   }
   async signOut() {
@@ -244,6 +291,18 @@ export function friendlyError(e) {
     return new Error("網路不穩，請換網路或稍後再試一次");
   if (/unauthorized-domain/i.test(s))
     return new Error("此網址尚未授權登入，請改用賣家提供的連結，或截圖傳蝦皮聊聊");
+  if (/cancelled-popup-request|popup-closed-by-user/i.test(s))
+    return new Error("登入視窗已關閉，沒有登入成功。要綁定帳號請再點一次登入，或直接輸入解鎖碼");
+  if (/popup-blocked/i.test(s))
+    return new Error("瀏覽器擋住了登入視窗，請允許彈出視窗後再點一次，或直接輸入解鎖碼");
+  if (/account-exists-with-different-credential|credential-already-in-use/i.test(s))
+    return new Error("這個信箱已用另一種方式登入過（Google／Apple 其中一種），請改用原來那種登入，或直接輸入解鎖碼");
+  if (/invalid-credential|invalid-verification|invalid-email|user-not-found|wrong-password/i.test(s))
+    return new Error("登入授權已失效，請再點一次登入；一直失敗請直接輸入解鎖碼，或截圖傳蝦皮聊聊");
+  if (/too-many-requests/i.test(s))
+    return new Error("登入嘗試太多次，請稍等幾分鐘再試，或直接輸入解鎖碼");
+  if (/operation-not-allowed/i.test(s))
+    return new Error("此登入方式尚未開通，請先用解鎖碼");
   return e instanceof Error ? e : new Error(s);
 }
 
