@@ -16,7 +16,7 @@
 // 2) Apple Services ID Return URL 加同一條
 // 代理 Function 已部署（/__/auth/handler 實查已非 SPA fallback），
 // 上面兩步完成後把網域加回陣列即啟用同源 auth。
-const SAME_ORIGIN_AUTH_HOSTS = [];
+const SAME_ORIGIN_AUTH_HOSTS = ["kaibo-quiz.pages.dev","iiiai-quiz.pages.dev"];
 const _authDomain = (typeof location !== "undefined"
   && SAME_ORIGIN_AUTH_HOSTS.includes(location.hostname))
   ? location.hostname : "kaibo-license.firebaseapp.com";
