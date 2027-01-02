@@ -99,8 +99,33 @@ class FirebaseBackend {
   // 同一個 promise，不再開第二個視窗互相衝突。
   _signInProvider(provider) {
     if (this._signInPromise) return this._signInPromise;
-    this._signInPromise = this._doSignInProvider(provider)
-      .finally(() => { this._signInPromise = null; });
+    // popup 取消殘留修復（2027-01-02）：iOS Safari 關閉 Google/Apple
+    // 登入分頁後，Firebase popup promise 可能永不回來，畫面卡「登入中…」，
+    // 之後點另一種登入共用同一卡住 promise 無跳轉，刷新才消失。
+    // 使用者回到本頁（focus/visibility）且 popup 尚未完成，等 2.5 秒讓
+    // Firebase 自己回報成功/關閉；仍無結果就視為取消，清除狀態恢復按鈕。
+    this._popupSettled = false;
+    const inner = this._doSignInProvider(provider);
+    let timer = null, onReturn = null, onVis = null;
+    const cancelled = new Promise((_, reject) => {
+      onReturn = () => {
+        if (this._popupSettled) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (!this._popupSettled)
+            reject(new Error("登入視窗已關閉，沒有登入成功。要綁定帳號請再點一次登入，或直接輸入解鎖碼"));
+        }, 2500);
+      };
+      onVis = () => { if (!document.hidden) onReturn(); };
+      window.addEventListener("focus", onReturn);
+      document.addEventListener("visibilitychange", onVis);
+    });
+    this._signInPromise = Promise.race([inner, cancelled]).finally(() => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onVis);
+      this._signInPromise = null;
+    });
     return this._signInPromise;
   }
   async _doSignInProvider(provider) {
@@ -118,7 +143,9 @@ class FirebaseBackend {
     this._forceSignInNext = false;
     try {
       await popupPromise;
+      this._popupSettled = true;
     } catch (e) {
+      this._popupSettled = true;
       const code = e && e.code;
       if (code === "auth/credential-already-in-use"
           || code === "auth/account-exists-with-different-credential") {
