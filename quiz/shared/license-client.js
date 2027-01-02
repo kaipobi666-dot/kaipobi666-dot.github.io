@@ -45,6 +45,11 @@ class FirebaseBackend {
       const off = this.auth.onAuthStateChanged(() => { off(); resolve(); });
     });
     registerErrLogBackend(this); // 錯誤日誌：雲端補傳/管理員徽章（只註冊一次，見檔尾）
+    // 預熱匿名登入（2027-01-02 授權消失事故）：頁面一開就建立/還原匿名
+    // 帳號，使用者點 Google/Apple 時 currentUser 已存在，才能 linkWithPopup
+    // 保留同一 uid 與既有解鎖；若點擊當下 currentUser 還是 null，只能
+    // signInWithPopup 換成全新 uid，匿名時期綁的授權就查不到、看似消失。
+    this._ready.then(() => this.ensureAuth()).catch(() => {});
   }
   currentUser() {
     const u = this.auth.currentUser;
@@ -158,7 +163,8 @@ class FirebaseBackend {
     return this._signInProvider(p);
   }
   async signOut() {
-    localStorage.removeItem(this._hashKey());
+    // 不清本機解鎖記憶（2027-01-02）：授權綁裝置/帳號，登出後匿名
+    // verify 仍應還原已購科目；清掉 hash 會讓授權看似消失。
     await this.auth.signOut();
   }
   _hashKey() { return `licenseHash_${this.product}`; }
@@ -195,7 +201,17 @@ class FirebaseBackend {
       // 帳號綁定（2027-01-01）：lic.email 非空 = 已綁 Google/Apple 帳號。
       // 已綁他人帳號 -> 第二帳號不能搶綁；本人換裝置 -> 自動換綁本裝置；
       // 舊匿名綁定（email 空）登入帳號後輸入碼 -> 升級綁帳號。
-      if (lic.status === "active" && lic.email && lic.uid !== user.uid) {
+      if (lic.status === "active" && lic.email && user.email
+          && lic.email.toLowerCase() === user.email.toLowerCase()
+          && lic.uid !== user.uid) {
+        // 同信箱換 uid（Google↔Apple 同信箱、登入設定切換、帳號重建）：
+        // 是同一個人，改綁目前 uid 並換成本裝置，不可判 bound-other 讓
+        // 授權消失（2027-01-02 事故根因之一）。
+        tx.update(licRef, { uid: user.uid, email: user.email,
+                            devices: { [dev]: this._deviceEntry() } });
+        result = { ok: true, accountBound: true, devices: [dev],
+                   maxDevices: lic.maxDevices, expiresAt };
+      } else if (lic.status === "active" && lic.email && lic.uid !== user.uid) {
         result = { ok: false, reason: "bound-other-account",
                    devices: Object.keys(devices), maxDevices: lic.maxDevices, expiresAt };
       } else if (lic.status === "active" && user.email && lic.uid === user.uid
@@ -244,23 +260,41 @@ class FirebaseBackend {
       localStorage.setItem(this._hashKey(), hash); // 記住本裝置，下次自動開
     return v;
   }
+  // 本機沒有 hash 時（換網域 localStorage 不跟著搬、清快取、換裝置），
+  // 以目前帳號 uid、再以信箱查雲端授權，查到就記回本機。
+  // 2027-01-02 事故：舊網域匿名兌換的授權只存在舊 origin 的
+  // localStorage hash + 舊匿名 uid，新網域兩者都沒有，設定頁全未解鎖；
+  // 授權本身還在 Firestore，必須能靠帳號查回。
+  async _discoverHash() {
+    const stored = this._storedHash();
+    if (stored) return stored;
+    const user = this.auth.currentUser;
+    if (!user) return null;
+    const queries = [
+      this.db.collection("licenses")
+        .where("uid", "==", user.uid).where("product", "==", this.product),
+    ];
+    if (user.email) queries.push(
+      this.db.collection("licenses")
+        .where("email", "==", user.email).where("product", "==", this.product));
+    for (const q of queries) {
+      try {
+        const snap = await q.get();
+        const doc = snap.docs.find((d) => d.data().status === "active");
+        if (doc) {
+          localStorage.setItem(this._hashKey(), doc.id);
+          return doc.id;
+        }
+      } catch (e) { logQuizError("license-discover", e); }
+    }
+    return null;
+  }
   async verify() {
     await this.ensureAuth();
-    const hash = this._storedHash();
+    const hash = await this._discoverHash();
     if (hash) {
       try { return await this._activate(hash); }
       catch (e) { logQuizError("license-verify", e); return { ok: false, reason: "no-license" }; }
-    }
-    // 舊版信箱登入使用者：以 uid 查既有授權，查到就記住
-    const user = this.auth.currentUser;
-    if (user && !user.isAnonymous) {
-      const q = await this.db.collection("licenses")
-        .where("uid", "==", user.uid).where("product", "==", this.product).get();
-      const doc = q.docs.find((d) => d.data().status === "active");
-      if (doc) {
-        localStorage.setItem(this._hashKey(), doc.id);
-        return this._activate(doc.id);
-      }
     }
     return { ok: false, reason: "no-license" };
   }
@@ -276,7 +310,9 @@ class FirebaseBackend {
   // 設定頁用：讀本產品授權文件（裝置清單/期限），不觸發綁定
   async licenseInfo() {
     await this.ensureAuth();
-    const hash = this._storedHash();
+    // 設定頁不可只讀本機 hash：換網域/換裝置/登入帳號後要靠帳號查回，
+    // 否則已購科目全顯示未解鎖（2027-01-02 事故）。
+    const hash = await this._discoverHash();
     if (!hash) return null;
     const snap = await this.db.collection("licenses").doc(hash).get();
     if (!snap.exists) return null;

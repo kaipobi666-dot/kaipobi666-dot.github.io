@@ -212,8 +212,8 @@ a.enter{color:#b3543a;font-weight:700;text-decoration:none;white-space:nowrap}
 <p id="progMsg"></p></div>
 
 <div class="card"><h2>登出</h2>
-<p>登出會清除本裝置的登入與全部科目解鎖記憶（授權本身不消失）。之後輸入解鎖碼、或登入已綁定的 Google／Apple 帳號即可恢復。</p>
-<button class="btn danger" id="signOut">登出並清除本裝置解鎖</button></div>
+<p>登出只清除登入狀態，本裝置已購科目不會消失；登入已綁定的 Google／Apple 帳號可跨裝置還原。</p>
+<button class="btn danger" id="signOut">登出</button></div>
 
 <div class="card"><h2>免責聲明</h2>
 <p>本產品為個人備考心得分享筆記，非官方授權、非官方教材，題目為個人整理／原創練習，不保證考試通過或取得認證。考試範圍、法規與制度以各主辦單位官方最新公告為準；作答與應考請自行核對官方資訊。</p>
@@ -310,11 +310,9 @@ $("appleLogin").onclick = async () => {
   catch (e) { msg(e.message || "登入失敗"); }
 };
 $("signOut").onclick = async () => {
-  if (!confirm("登出並清除本裝置全部科目解鎖記憶？")) return;
-  for (const k of Object.keys(localStorage))
-    if (k.startsWith("licenseHash_")) localStorage.removeItem(k);
+  if (!confirm("確定登出？本裝置已購科目不會消失。")) return;
   try { await anyClient.auth.signOut(); } catch {}
-  msg("已登出，本裝置解鎖已清除", true);
+  msg("已登出，已購科目保留", true);
   await render();
 };
 render().catch((e) => msg("讀取失敗，請檢查網路後重新整理：" + e.message));
