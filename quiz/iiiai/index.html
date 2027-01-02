@@ -315,13 +315,25 @@ function finish(){box.innerHTML='<div class="tq">試刷完成：答對 '+score+'
 +'<a class="buy" href="https://shopee.tw/product/54220379/55573877084/" target="_blank" rel="noopener">🛒 蝦皮購買完整版 NT$299</a>'
 +'<button class="tbtn" id="tagain">再刷一次試刷題</button>';
 document.getElementById('tagain').onclick=function(){i=0;score=0;render()}}
-render();})();</script><script>
-(function(){if(location.hostname!=="iiiai-quiz.pages.dev")return;
-var d=document.createElement("div");
-d.style.cssText="background:#281A14;color:#FFF7EC;padding:16px;border-radius:16px;margin:14px auto;max-width:640px;line-height:1.8;font-size:15px";
-d.innerHTML="<b>工程素養已併入題庫主站</b><br>新址：<a style='color:#FFB59E' href='https://kaibo-quiz.pages.dev/iiiai/'>kaibo-quiz.pages.dev/iiiai/</a><br>搬家步驟：1. 先按下方「匯出進度」複製<br>2. 到新址設定頁貼上「匯入進度」<br>3. 授權：在新址<b>先 Google 登入，再輸入同一組解鎖碼</b>綁定帳號（不要未登入直接輸碼，會撞裝置上限）<br><button id='migExport' style='margin-top:8px'>匯出進度</button> <span id='migMsg'></span>";
-document.body.insertBefore(d,document.body.firstChild);
-document.getElementById("migExport").onclick=function(){var skip=/auth|token|email/i,o={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!skip.test(k))o[k]=localStorage.getItem(k);}var t=JSON.stringify(o);if(navigator.clipboard)navigator.clipboard.writeText(t);document.getElementById("migMsg").textContent="已複製 "+Object.keys(o).length+" 項，到新址設定頁匯入。";};
-})();
+render();})();</script><script type="module">
+if(location.hostname==="iiiai-quiz.pages.dev"){
+  const dest="https://kaibo-quiz.pages.dev/iiiai/"+location.search+location.hash;
+  const hasHash=!!localStorage.getItem("licenseHash_iiiai");
+  const hasProg=!!localStorage.getItem("srs-iiiai");
+  if(!hasHash||!hasProg){location.replace(dest);}
+  else{
+    document.body.innerHTML="<p style='font-family:system-ui;padding:24px'>正在搬移進度到題庫主站，請稍候…</p>";
+    try{
+      const m=await import("../shared/license-client.js");
+      const c=m.createLicenseClient("iiiai");
+      await c.ensureAuth();
+      const r=await Promise.race([c.uploadProgress(),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),10000))]);
+      if(!r||!r.ok) throw new Error((r&&r.reason)||"upload-failed");
+      location.replace(dest);
+    }catch(e){
+      document.body.innerHTML="<p style='font-family:system-ui;padding:24px;line-height:1.8'>進度搬移未完成，先不要離開。<br><button onclick='location.reload()'>重新搬移</button> <a href='"+dest+"'>直接前往主站</a></p>";
+    }
+  }
+}
 </script>
 </body></html>

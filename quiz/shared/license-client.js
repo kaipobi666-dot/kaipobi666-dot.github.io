@@ -239,6 +239,18 @@ class FirebaseBackend {
       } else if (devices[dev]) {
         result = { ok: true, devices: Object.keys(devices),
                    maxDevices: lic.maxDevices, expiresAt };
+      } else if (lic.status === "active" && !user.email && !lic.email
+                 && !(Array.isArray(lic.emails) && lic.emails.length)
+                 && !lic.domainMigrated && lic.uid !== user.uid
+                 && Object.keys(devices).length >= lic.maxDevices) {
+        // 匿名換網域一次性遷移（2027-01-02，rules 情況八）：舊站匿名
+        // 兌換（email 空）換新網域時匿名 uid 必變、裝置已滿，知道碼即可
+        // 一次性換綁本 uid + 本裝置一台並標 domainMigrated；第二次遷移、
+        // 已綁帳號者 rules 都擋。redeem 成功後再下載雲端進度（見 redeem）。
+        tx.update(licRef, { uid: user.uid, domainMigrated: true,
+                            devices: { [dev]: this._deviceEntry() } });
+        result = { ok: true, domainMigrated: true, devices: [dev],
+                   maxDevices: lic.maxDevices, expiresAt };
       } else if (Object.keys(devices).length >= lic.maxDevices) {
         result = { ok: false, reason: "device-limit",
                    devices: Object.keys(devices), maxDevices: lic.maxDevices, expiresAt };
@@ -251,6 +263,53 @@ class FirebaseBackend {
     if (result.ok) await this._ensureEntitlement(hash);
     return { ...result, currentDevice: dev };
   }
+  // 換網域進度備份（2027-01-02）：舊站轉址前呼叫 uploadProgress()
+  // 把本機 srs-<product> 上傳 progress/{hash}_{product}（rules 只允許
+  // 授權本人 uid 寫）；新站 redeem 成功後 _downloadProgress() 下載寫回。
+  // 合併規則：本機無進度直接寫雲端；兩邊都有則逐題取 seen 較大者
+  // （seen 相同取 due 較新者），本機較新的題目不被雲端舊進度覆蓋。
+  async uploadProgress() {
+    await this.ensureAuth();
+    const hash = await this._discoverHash();
+    if (!hash) return { ok: false, reason: "no-license" };
+    const data = localStorage.getItem(`srs-${this.product}`);
+    if (!data) return { ok: false, reason: "no-local-progress" };
+    try { JSON.parse(data); } catch { return { ok: false, reason: "bad-local-progress" }; }
+    if (data.length > 500000) return { ok: false, reason: "progress-too-large" };
+    try {
+      await this.db.collection("progress").doc(`${hash}_${this.product}`).set({
+        licenseHash: hash, product: this.product, data,
+        updatedAt: this.FV.serverTimestamp(),
+      });
+    } catch (e) { throw friendlyError(e); }
+    return { ok: true, bytes: data.length };
+  }
+  async _downloadProgress(hash) {
+    try {
+      const snap = await this.db.collection("progress")
+        .doc(`${hash}_${this.product}`).get();
+      if (!snap.exists) return { restored: false, reason: "no-cloud-progress" };
+      const cloud = JSON.parse(snap.data().data || "{}");
+      const key = `srs-${this.product}`;
+      let local = {};
+      try { local = JSON.parse(localStorage.getItem(key) || "{}"); } catch {}
+      const merged = { ...cloud };
+      for (const [q, entry] of Object.entries(local)) {
+        const c = merged[q];
+        if (!c || (entry.seen || 0) > (c.seen || 0)
+            || ((entry.seen || 0) === (c.seen || 0) && (entry.due || 0) > (c.due || 0)))
+          merged[q] = entry;
+      }
+      localStorage.setItem(key, JSON.stringify(merged));
+      return { restored: true, questions: Object.keys(merged).length,
+               cloudQuestions: Object.keys(cloud).length,
+               localQuestions: Object.keys(local).length };
+    } catch (e) {
+      // 進度下載失敗不可擋解鎖本身；記日誌供管理員追蹤
+      logQuizError("progress-download", e);
+      return { restored: false, reason: "download-failed" };
+    }
+  }
   async redeem(code) {
     if (!normCode(code)) throw new Error("請輸入解鎖碼");
     await this.ensureAuth();
@@ -260,6 +319,7 @@ class FirebaseBackend {
     catch (e) { throw friendlyError(e); }
     if (v.ok || v.reason === "device-limit")
       localStorage.setItem(this._hashKey(), hash); // 記住本裝置，下次自動開
+    if (v.ok) v.progress = await this._downloadProgress(hash);
     return v;
   }
   // 本機沒有 hash 時（換網域 localStorage 不跟著搬、清快取、換裝置），
