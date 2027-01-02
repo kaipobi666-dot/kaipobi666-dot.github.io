@@ -1,4 +1,173 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<!doctype html><html lang="zh-Hant"><head><!--kaibo-error-log:start--><script>window.__KAIBO_ERROR_LOG_CONFIG__={app:'kaibo-quiz',version:'2027.1.2'};</script><script>
+/* Kaibo 共用錯誤日誌提醒 v1（2027-01-02）
+ * 捕捉 error / unhandledrejection，去重後存本機佇列（localStorage，上限 50 筆）。
+ * 只在管理員/開發者模式顯示未處理數徽章：網址加 ?dev=1 或 ?admin=1，
+ * 或本機 localStorage kaibo-dev=1。一般玩家看不到任何 UI。
+ * 不記個資：不存 stack、輸入值、UA、cookie；訊息先遮罩 email/電話/長 token，
+ * 來源只留檔名，網址不存 query/hash。全部包 try/catch，永不拋錯影響遊戲。
+ * 接入：把本檔內容內嵌在 <head> 最前面，並先設定
+ *   window.__KAIBO_ERROR_LOG_CONFIG__={app:'<app-id>',version:'<版本>'};
+ * 開發者主控台：__kaiboErrorLog.list() / .count() / .markHandled() / .clear()
+ */
+(function (global) {
+  'use strict';
+  if (global.__kaiboErrorLog) return;
+  var cfg = global.__KAIBO_ERROR_LOG_CONFIG__ || {};
+  var APP = String(cfg.app || 'unknown').slice(0, 40);
+  var VERSION = String(cfg.version || '').slice(0, 40);
+  var KEY = 'kaibo-error-log:' + APP;
+  var MAX = 50;
+  var IGNORE = /ResizeObserver loop|Script error\.?$/i;
+
+  function redact(s) {
+    return String(s == null ? '' : s)
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
+      .replace(/09\d{2}[- ]?\d{3}[- ]?\d{3}/g, '[phone]')
+      .replace(/\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b/g, '[number]')
+      .replace(/[A-Za-z0-9_\-]{24,}/g, '[token]')
+      .replace(/https?:\/\/[^\s'")]+/g, function (u) {
+        try { var p = new URL(u); return p.origin + p.pathname; } catch (e) { return '[url]'; }
+      })
+      .slice(0, 300);
+  }
+  function baseName(u) {
+    try { return String(u || '').split(/[?#]/)[0].split('/').pop().slice(0, 80); }
+    catch (e) { return ''; }
+  }
+  function load() {
+    try {
+      var raw = global.localStorage && global.localStorage.getItem(KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function save(items) {
+    try { global.localStorage.setItem(KEY, JSON.stringify(items.slice(-MAX))); } catch (e) {}
+  }
+  function fingerprint(it) {
+    return [it.type, it.message, it.source, it.line].join('|');
+  }
+  var items = load();
+
+  function record(type, message, source, line) {
+    try {
+      var msg = redact(message || 'unknown error');
+      if (!msg || IGNORE.test(msg)) return null;
+      var now = new Date().toISOString();
+      var it = { app: APP, version: VERSION, type: String(type || 'error'),
+        message: msg, source: baseName(source), line: Number(line) || 0,
+        count: 1, firstSeen: now, lastSeen: now, handled: false };
+      var fp = fingerprint(it), found = null;
+      for (var i = 0; i < items.length; i++) {
+        if (!items[i].handled && fingerprint(items[i]) === fp) { found = items[i]; break; }
+      }
+      if (found) { found.count = (found.count || 1) + 1; found.lastSeen = now; }
+      else { items.push(it); if (items.length > MAX) items = items.slice(-MAX); }
+      save(items); renderBadge();
+      return found || it;
+    } catch (e) { return null; }
+  }
+  function openItems() { return items.filter(function (i) { return !i.handled; }); }
+  function count() { return openItems().length; } /* 未處理「種類」數（去重後） */
+
+  function isDev() {
+    try {
+      var q = String((global.location && global.location.search) || '');
+      if (/[?&](dev|admin)=1\b/.test(q)) return true;
+      return !!(global.localStorage && global.localStorage.getItem('kaibo-dev') === '1');
+    } catch (e) { return false; }
+  }
+  var badge = null, panel = null;
+  function renderBadge() {
+    try {
+      if (!isDev() || !global.document || !global.document.body) return;
+      if (!badge) {
+        badge = global.document.createElement('button');
+        badge.id = 'kaibo-error-badge';
+        badge.setAttribute('style',
+          'position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));' +
+          'z-index:2147483647;background:#b00020;color:#fff;border:0;border-radius:999px;' +
+          'padding:8px 12px;font:600 13px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4)');
+        badge.addEventListener('click', togglePanel);
+        global.document.body.appendChild(badge);
+      }
+      var n = count();
+      badge.textContent = '錯誤日誌 未處理 ' + n;
+      badge.style.display = n > 0 ? 'block' : 'none';
+      if (panel) fillPanel();
+    } catch (e) {}
+  }
+  function fillPanel() {
+    try {
+      panel.textContent = '';
+      var head = global.document.createElement('div');
+      head.textContent = APP + ' ' + VERSION + ' 未處理 ' + count() + ' 種（本機佇列，不含個資）';
+      head.setAttribute('style', 'font-weight:700;margin-bottom:8px');
+      panel.appendChild(head);
+      openItems().slice().reverse().forEach(function (it) {
+        var row = global.document.createElement('div');
+        row.setAttribute('style', 'border-top:1px solid #ddd;padding:6px 0;word-break:break-all');
+        row.textContent = '[' + it.type + '] ' + it.message +
+          (it.source ? ' @' + it.source + ':' + it.line : '') +
+          ' ×' + it.count + ' 最後 ' + it.lastSeen;
+        panel.appendChild(row);
+      });
+      var btn = global.document.createElement('button');
+      btn.textContent = '全部標記已處理';
+      btn.setAttribute('style', 'margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid #888;background:#fff');
+      btn.addEventListener('click', function () { api.markHandled(); });
+      panel.appendChild(btn);
+    } catch (e) {}
+  }
+  function togglePanel() {
+    try {
+      if (panel) { panel.remove(); panel = null; return; }
+      panel = global.document.createElement('div');
+      panel.id = 'kaibo-error-panel';
+      panel.setAttribute('style',
+        'position:fixed;right:10px;left:10px;bottom:56px;max-height:55vh;overflow:auto;' +
+        'z-index:2147483647;background:#fff;color:#111;border-radius:12px;padding:12px;' +
+        'font:13px system-ui,sans-serif;box-shadow:0 4px 24px rgba(0,0,0,.45)');
+      global.document.body.appendChild(panel);
+      fillPanel();
+    } catch (e) {}
+  }
+
+  var api = {
+    record: record,
+    list: function () { return items.slice(); },
+    count: count,
+    markHandled: function () {
+      items.forEach(function (i) { i.handled = true; }); save(items); renderBadge();
+    },
+    clear: function () { items = []; save(items); renderBadge(); },
+    _redact: redact
+  };
+  global.__kaiboErrorLog = api;
+
+  try {
+    global.addEventListener('error', function (e) {
+      if (e && e.message) record('error', e.message, e.filename, e.lineno);
+      else if (e && e.target && e.target !== global) {
+        /* 資源載入失敗（圖片/音檔等）：只記檔名，不記完整網址 */
+        var src = e.target.src || e.target.href || '';
+        if (src) record('resource', 'load failed', src, 0);
+      }
+    }, true);
+    global.addEventListener('unhandledrejection', function (e) {
+      var r = e && e.reason;
+      record('unhandledrejection', (r && r.message) || String(r || 'rejected'), '', 0);
+    });
+  } catch (e) {}
+  try {
+    if (global.document && global.document.readyState === 'loading') {
+      global.document.addEventListener('DOMContentLoaded', renderBadge);
+    } else renderBadge();
+  } catch (e) {}
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script><!--kaibo-error-log:end--><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>堆高機操作單一級互動題庫｜題庫大補帖</title>
 <!--SEO-20261230-->
 <meta name="description" content="堆高機操作單一級互動練習題庫：章節練習、模擬考、錯題與間隔複習，手機直接刷題。個人整理筆記，非官方題庫、不保證通過。">

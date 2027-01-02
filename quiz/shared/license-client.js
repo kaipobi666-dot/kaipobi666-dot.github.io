@@ -284,6 +284,7 @@ class FirebaseBackend {
 
 // 系統錯誤轉白話中文，不把英文錯誤碼丟給買家
 export function friendlyError(e) {
+  try { if (typeof window !== 'undefined' && window.__kaiboErrorLog) window.__kaiboErrorLog.record('auth', String((e && e.code) || 'auth-error'), 'license-client.js', 0); } catch (_) {}
   const s = String((e && (e.code || e.message)) || e || "");
   if (/permission-denied|PERMISSION_DENIED|Permission denied/i.test(s))
     return new Error("系統授權設定異常（不是你的碼有問題），請截圖傳蝦皮聊聊，賣家會立刻處理");
