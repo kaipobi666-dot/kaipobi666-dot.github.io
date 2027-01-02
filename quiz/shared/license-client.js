@@ -5,7 +5,16 @@
 // 誠實限制：規則版擋一般轉傳（裝置超限被拒）；拿到碼的人只能在 1 台使用、
 // 可移除舊裝置；高手可繞（裝置 ID 前端產生、金鑰被有權益者讀出外流）。
 
-export const FIREBASE_CONFIG = {"apiKey":"AIzaSyCYxmOS4zaGVy8uBFR8JvQZR--twzbXzUw","authDomain":"kaibo-license.firebaseapp.com","projectId":"kaibo-license","storageBucket":"kaibo-license.firebasestorage.app","messagingSenderId":"416745967426","appId":"1:416745967426:web:e5b9ba675ffecd57ef42db"};
+// 同源 auth（2027-01-02）：authDomain 用目前網站網域，登入回呼走同源
+// /__/auth/handler（Cloudflare Pages Function 代理到 Firebase），避免
+// iOS Safari 跨站儲存分割擋掉 firebaseapp.com 的登入狀態（Google 登不進去
+// 根因之一）。只對已部署代理的 pages.dev 網域啟用；其他網域（github.io
+// 舊站/本機）維持 firebaseapp.com，不影響舊使用者。
+const SAME_ORIGIN_AUTH_HOSTS = ["kaibo-quiz.pages.dev", "iiiai-quiz.pages.dev"];
+const _authDomain = (typeof location !== "undefined"
+  && SAME_ORIGIN_AUTH_HOSTS.includes(location.hostname))
+  ? location.hostname : "kaibo-license.firebaseapp.com";
+export const FIREBASE_CONFIG = {"apiKey":"AIzaSyCYxmOS4zaGVy8uBFR8JvQZR--twzbXzUw","authDomain":_authDomain,"projectId":"kaibo-license","storageBucket":"kaibo-license.firebasestorage.app","messagingSenderId":"416745967426","appId":"1:416745967426:web:e5b9ba675ffecd57ef42db"};
 
 const DAY = 864e5;
 export const normCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -29,6 +38,7 @@ class FirebaseBackend {
     this._ready = new Promise((resolve) => {
       const off = this.auth.onAuthStateChanged(() => { off(); resolve(); });
     });
+    registerErrLogBackend(this); // 錯誤日誌：雲端補傳/管理員徽章（只註冊一次，見檔尾）
   }
   currentUser() {
     const u = this.auth.currentUser;
@@ -83,20 +93,29 @@ class FirebaseBackend {
     return this._signInPromise;
   }
   async _doSignInProvider(provider) {
-    await this._ready;
-    if (this._anonPromise) { try { await this._anonPromise; } catch {} }
+    // popup 必須在點擊當下同步開啟（2027-01-02）：先 await 任何東西
+    // （_ready/匿名登入）會失去使用者手勢，iOS Safari 直接擋 popup，
+    // Google/Apple 都登不進去。currentUser 是同步可讀的，直接決定
+    // link 或 signIn，popup 開了之後才 await 結果。
     const cur = this.auth.currentUser;
+    let popupPromise;
     try {
-      if (cur && cur.isAnonymous) await cur.linkWithPopup(provider);
-      else await this.auth.signInWithPopup(provider);
+      popupPromise = (cur && cur.isAnonymous && !this._forceSignInNext)
+        ? cur.linkWithPopup(provider)
+        : this.auth.signInWithPopup(provider);
+    } catch (e) { throw friendlyError(e); }
+    this._forceSignInNext = false;
+    try {
+      await popupPromise;
     } catch (e) {
       const code = e && e.code;
       if (code === "auth/credential-already-in-use"
           || code === "auth/account-exists-with-different-credential") {
         // 此帳號已存在（例如先用 Google 綁過、這次點 Apple，或反之）：
-        // 改登入既有帳號。Apple 的 e.credential 重用常被拒
-        // auth/invalid-credential（授權碼已用過），失敗就重新開一次
-        // popup 拿新授權，不把 invalid 英文錯誤丟給買家。
+        // 改登入既有帳號。先試 e.credential（不用開視窗）；Apple 授權碼
+        // 重用常被拒 invalid-credential，此時不能在 await 後再開 popup
+        // （手勢已失效、會被擋），改設旗標請使用者再點一次，下一次點擊
+        // 同步開 popup 直接登入既有帳號。
         let recovered = false;
         if (e.credential) {
           try { await this.auth.signInWithCredential(e.credential); recovered = true; }
@@ -106,8 +125,8 @@ class FirebaseBackend {
           }
         }
         if (!recovered) {
-          try { await this.auth.signInWithPopup(provider); }
-          catch (e3) { throw friendlyError(e3); }
+          this._forceSignInNext = true;
+          throw new Error("這個帳號之前已綁定過，請再點一次登入，就會登入原帳號自動開通");
         }
       } else if (code === "auth/provider-already-linked") {
         // 已綁定此登入方式，視為已登入，直接查授權。
@@ -224,7 +243,7 @@ class FirebaseBackend {
     const hash = this._storedHash();
     if (hash) {
       try { return await this._activate(hash); }
-      catch (e) { return { ok: false, reason: "no-license" }; }
+      catch (e) { logQuizError("license-verify", e); return { ok: false, reason: "no-license" }; }
     }
     // 舊版信箱登入使用者：以 uid 查既有授權，查到就記住
     const user = this.auth.currentUser;
@@ -284,8 +303,11 @@ class FirebaseBackend {
 
 // 系統錯誤轉白話中文，不把英文錯誤碼丟給買家
 export function friendlyError(e) {
-  try { if (typeof window !== 'undefined' && window.__kaiboErrorLog) window.__kaiboErrorLog.record('auth', String((e && e.code) || 'auth-error'), 'license-client.js', 0); } catch (_) {}
   const s = String((e && (e.code || e.message)) || e || "");
+  // 系統/設定錯誤（權限規則、網域未授權、登入方式未開通）先記日誌再轉白話；
+  // 用戶錯誤（關視窗、碼打錯、離線）在 logQuizError 內過濾，不記為系統錯誤。
+  if (/permission-denied|PERMISSION_DENIED|Permission denied|unauthorized-domain|operation-not-allowed|firestore\/internal|auth\/internal-error|data-loss|unimplemented/i.test(s))
+    logQuizError("license", e);
   if (/permission-denied|PERMISSION_DENIED|Permission denied/i.test(s))
     return new Error("系統授權設定異常（不是你的碼有問題），請截圖傳蝦皮聊聊，賣家會立刻處理");
   if (/network|offline|unavailable/i.test(s))
@@ -321,3 +343,241 @@ export const REASON_TEXT = {
 export const fmtExpiry = (ts) => ts
   ? `使用期限至 ${new Date(ts).toLocaleDateString("zh-TW")}`
   : "永久使用（無到期日）";
+
+
+/* ================= 錯誤日誌提醒（2027-01-02） =================
+   捕捉 window error / unhandledrejection / 資源載入失敗 + 授權系統錯誤，
+   去重計次（同指紋 24 小時合併一筆）、先存本機佇列，登入（含匿名）後補傳
+   Firestore errorLogs。訊息一律脫敏：不記 email/密碼/驗證碼/解鎖碼/token/
+   身分證/手機/長數字串；不存 uid、裝置 ID、網址參數（page 只存 pathname）。
+   用戶錯誤（關登入視窗、碼打錯、裝置超限、離線）不記為系統錯誤。
+   管理員（kai Google 登入，或本機設 localStorage quiz-errlog-admin=1）才看得到
+   左下角 🐞 未處理數徽章，點開可看清單、全部標記已修（清零）、複製日誌；
+   一般買家不顯示。window.__quizErr 提供 list/openCount/markAllFixed/log/flush。
+
+   ⚠️ 雲端補傳需先部署 kaibo-license Firestore rules 新增（目前預設全拒，
+   補傳會靜默失敗、佇列保留、6 小時後再試，不影響買家）：
+     match /errorLogs/{errorId} {
+       function isErrAdmin() { return request.auth != null
+         && request.auth.token.email == 'kai.pobi666@gmail.com'
+         && request.auth.token.email_verified == true; }
+       allow create: if request.auth != null
+         && request.resource.data.keys().hasOnly(['app','category','action','code','message','page','ua','count','at','lastAt','fixed'])
+         && request.resource.data.app == 'quiz'
+         && request.resource.data.fixed == false
+         && request.resource.data.message is string
+         && request.resource.data.message.size() <= 300
+         && request.resource.data.action is string
+         && request.resource.data.action.size() <= 120
+         && request.resource.data.count is int
+         && request.resource.data.count >= 1 && request.resource.data.count <= 1000;
+       allow read, update, delete: if isErrAdmin();
+     }
+   誠實限制：匿名登入也可建立（買家多為匿名），欄位白名單+長度上限擋灌水內容，
+   但擋不住大量建文件，之後可加 App Check；同錯計次只更新本機（雲端 update 僅管理員）。 */
+const ERRLOG_KEY = "quiz-error-logs-v1";
+const ERRLOG_ADMIN_EMAILS = ["kai.pobi666@gmail.com"];
+let _errBackend = null;
+let _errCloudOpen = null; // 管理員查到的雲端未處理筆數（null=未查/查不到）
+
+export function sanitizeErrText(v) {
+  return String(v || "")
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[email]")
+    .replace(/(https?:\/\/[^\s?#]+)[?#][^\s]*/g, "$1?[redacted]")
+    .replace(/\b(password|passwd|pwd|token|secret|otp|verification[-_ ]?code|api[-_]?key|authorization)\b\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/\b[A-Za-z][12]\d{8}\b/g, "[id]")
+    .replace(/\b09\d{8}\b/g, "[phone]")
+    .replace(/\b[A-Za-z0-9_\-]{32,}\b/g, "[token]")
+    .replace(/\b\d{6,}\b/g, "[num]")
+    .slice(0, 300);
+}
+export function isUserQuizError(code, message, name) {
+  if (["auth/popup-closed-by-user","auth/cancelled-popup-request","auth/popup-blocked",
+       "auth/invalid-credential","auth/wrong-password","auth/user-not-found","auth/invalid-email",
+       "auth/email-already-in-use","auth/weak-password","auth/too-many-requests","auth/user-disabled",
+       "auth/requires-recent-login","auth/account-exists-with-different-credential",
+       "auth/credential-already-in-use","auth/provider-already-linked",
+       "auth/network-request-failed","unavailable","deadline-exceeded"].includes(code)) return true;
+  if (name === "AbortError") return true;
+  const m = String(message || "");
+  if (m === "Script error." || /ResizeObserver loop/.test(m) || /user aborted/i.test(m)) return true;
+  // 買家操作/環境錯誤（白話訊息版）：碼打錯、買錯科、離線、關視窗等
+  return /解鎖碼不正確|不是這個產品|已停用，請聯絡賣家|請輸入解鎖碼|請先輸入解鎖碼|登入視窗已關閉|擋住了登入視窗|另一種方式登入|登入授權已失效|登入嘗試太多次|網路不穩|裝置上限|已綁定其他/.test(m);
+}
+export function quizErrFingerprint(category, action, code, message) {
+  return [category, action, code,
+    sanitizeErrText(message).slice(0, 80).toLowerCase().replace(/\d+/g, "#")].join("|");
+}
+function _errLoad() {
+  try { return JSON.parse(globalThis.localStorage?.getItem(ERRLOG_KEY)) || []; }
+  catch { return []; }
+}
+function _errSave(q) {
+  try { globalThis.localStorage?.setItem(ERRLOG_KEY, JSON.stringify(q.slice(0, 100))); } catch {}
+}
+export function quizErrorLogs() { return _errLoad(); }
+export function quizOpenErrorCount() { return _errLoad().filter((r) => !r.fixed).length; }
+
+export function logQuizError(action, err) {
+  try {
+    if (err && err.__errLogged) return null;
+    const code = (err && err.code) || "";
+    const rawMsg = String((err && err.message) || err || "");
+    if (!rawMsg || isUserQuizError(code, rawMsg, err && err.name)) return null;
+    const message = sanitizeErrText(rawMsg);
+    const category = action === "window.onerror" || action === "unhandledrejection" || action === "resource load"
+      ? "runtime" : "license";
+    const fp = quizErrFingerprint(category, action, code, message);
+    const now = Date.now();
+    const q = _errLoad();
+    const dup = q.find((r) => !r.fixed && r.fp === fp && now - (r.lastAt || r.at || 0) < 86400000);
+    if (dup) { dup.count = (dup.count || 1) + 1; dup.lastAt = now; _errSave(q); _errBadge(); return dup; }
+    const rec = {
+      id: "qerr-" + now.toString(36) + Math.random().toString(36).slice(2, 7),
+      app: "quiz", category, action: String(action || "").slice(0, 120), code, fp,
+      message, count: 1, at: now, lastAt: now, fixed: false, cloudSynced: false, nextTry: 0,
+      page: typeof location !== "undefined" ? location.pathname : "",
+      ua: typeof navigator !== "undefined" ? (navigator.userAgent || "").slice(0, 120) : "",
+    };
+    q.unshift(rec);
+    _errSave(q.filter((r, i) => i < 100 || !r.fixed).slice(0, 100));
+    if (err && typeof err === "object") try { err.__errLogged = true; } catch {}
+    _errBadge();
+    flushQuizErrorLogs();
+    return rec;
+  } catch { return null; }
+}
+
+export function markQuizErrorsFixed() {
+  const q = _errLoad(); const now = Date.now(); let n = 0;
+  for (const r of q) if (!r.fixed) { r.fixed = true; r.fixedAt = now; n++; }
+  _errSave(q); _errBadge();
+  return n;
+}
+
+function registerErrLogBackend(backend) {
+  if (_errBackend) return; // 設定頁一次建 10 個 client，只註冊第一個
+  _errBackend = backend;
+  try {
+    backend.auth.onAuthStateChanged(() => { _errBadge(); flushQuizErrorLogs(); _errFetchCloudOpen(); });
+  } catch {}
+}
+
+export async function flushQuizErrorLogs() {
+  try {
+    const b = _errBackend;
+    if (!b || !b.auth.currentUser) return 0;
+    const q = _errLoad(); const now = Date.now(); let sent = 0;
+    for (const r of q) {
+      if (r.cloudSynced || r.fixed || now < (r.nextTry || 0)) continue;
+      try {
+        await b.db.collection("errorLogs").doc(r.id).set({
+          app: "quiz", category: r.category, action: r.action, code: r.code || "",
+          message: r.message, page: r.page || "", ua: r.ua || "",
+          count: r.count || 1, at: r.at, lastAt: r.lastAt || r.at, fixed: false,
+        });
+        r.cloudSynced = true; sent++;
+      } catch { r.nextTry = now + 6 * 3600000; } // rules 未部署/離線：保留佇列，6 小時後再試，不遞迴記錯
+    }
+    _errSave(q);
+    return sent;
+  } catch { return 0; }
+}
+
+function _errIsAdmin() {
+  try {
+    if (globalThis.localStorage?.getItem("quiz-errlog-admin") === "1") return true;
+    const u = _errBackend && _errBackend.auth.currentUser;
+    return !!(u && u.email && ERRLOG_ADMIN_EMAILS.includes(u.email.toLowerCase()));
+  } catch { return false; }
+}
+async function _errFetchCloudOpen() {
+  try {
+    if (!_errBackend || !_errIsAdmin()) return;
+    const snap = await _errBackend.db.collection("errorLogs")
+      .where("fixed", "==", false).limit(50).get();
+    _errCloudOpen = snap.size; _errBadge();
+  } catch { _errCloudOpen = null; } // rules 未部署時查不到，不吵買家/管理員
+}
+async function _errMarkAllFixed() {
+  const local = markQuizErrorsFixed();
+  let cloud = 0;
+  try {
+    if (_errBackend && _errIsAdmin()) {
+      const snap = await _errBackend.db.collection("errorLogs")
+        .where("fixed", "==", false).limit(50).get();
+      const batch = _errBackend.db.batch();
+      snap.forEach((d) => { batch.update(d.ref, { fixed: true, fixedAt: Date.now() }); cloud++; });
+      if (cloud) await batch.commit();
+      _errCloudOpen = 0;
+    }
+  } catch {}
+  _errBadge();
+  return { local, cloud };
+}
+function _errEsc(s) {
+  return String(s ?? "").replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function _errBadge() {
+  try {
+    if (typeof document === "undefined" || !document.body) return;
+    let btn = document.getElementById("quizErrBadge");
+    if (!_errIsAdmin()) { if (btn) btn.remove(); return; }
+    const localOpen = quizOpenErrorCount();
+    const total = localOpen + (_errCloudOpen || 0);
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "quizErrBadge";
+      btn.style.cssText = "position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;background:#7f1d1d;color:#fff;border:0;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.4)";
+      btn.onclick = _errPanel;
+      document.body.appendChild(btn);
+    }
+    btn.textContent = "🐞 未處理錯誤 " + total + (_errCloudOpen != null ? "（本機 " + localOpen + "／雲端 " + _errCloudOpen + "）" : "（本機）");
+    btn.style.display = total ? "" : "none";
+  } catch {}
+}
+function _errPanel() {
+  try {
+    document.getElementById("quizErrPanel")?.remove();
+    const open = quizErrorLogs().filter((r) => !r.fixed);
+    const panel = document.createElement("div");
+    panel.id = "quizErrPanel";
+    panel.style.cssText = "position:fixed;inset:auto 12px calc(64px + env(safe-area-inset-bottom)) 12px;z-index:10000;background:#FFF7EC;color:#281A14;border-radius:16px;padding:16px;max-height:60vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.45);font-size:14px;line-height:1.6";
+    panel.innerHTML = "<b>🐞 錯誤日誌（管理員）未處理 " + open.length + " 筆（本機）"
+      + (_errCloudOpen != null ? "／雲端 " + _errCloudOpen + " 筆" : "／雲端未查到（rules 未部署或離線）") + "</b>"
+      + (open.length ? open.slice(0, 20).map((r) =>
+          "<div style='border-top:1px solid #f0e2d0;padding:8px 0'>"
+          + _errEsc(new Date(r.at).toLocaleString()) + "・" + _errEsc(r.action)
+          + (r.code ? "・" + _errEsc(r.code) : "") + ((r.count || 1) > 1 ? "・×" + r.count : "")
+          + "<br>" + _errEsc(r.message) + "<br><small>" + _errEsc(r.page) + "</small></div>").join("")
+        : "<p>本機沒有未處理錯誤。</p>")
+      + "<div style='display:flex;gap:8px;margin-top:12px'>"
+      + "<button id='quizErrFixAll' style='flex:1;border:0;border-radius:12px;padding:12px;background:#FF7453;color:#fff;font-weight:700'>✅ 全部標記已修（清零）</button>"
+      + "<button id='quizErrCopy' style='flex:1;border:2px solid #f0e2d0;border-radius:12px;padding:12px;background:#fff;font-weight:700'>複製日誌</button>"
+      + "<button id='quizErrClose' style='border:2px solid #f0e2d0;border-radius:12px;padding:12px;background:#fff;font-weight:700'>關閉</button></div>";
+    document.body.appendChild(panel);
+    panel.querySelector("#quizErrClose").onclick = () => panel.remove();
+    panel.querySelector("#quizErrFixAll").onclick = async () => { await _errMarkAllFixed(); panel.remove(); };
+    panel.querySelector("#quizErrCopy").onclick = async () => {
+      try { await navigator.clipboard.writeText(JSON.stringify(quizErrorLogs(), null, 2)); } catch {}
+    };
+  } catch {}
+}
+
+if (typeof window !== "undefined" && !window.__quizErrInstalled) {
+  window.__quizErrInstalled = true;
+  window.addEventListener("error", (e) => {
+    if (e && e.message) logQuizError("window.onerror", e.error || e.message);
+    else if (e && e.target && (e.target.src || e.target.href))
+      logQuizError("resource load", new Error("resource failed: " + String(e.target.src || e.target.href).split(/[?#]/)[0]));
+  }, true);
+  window.addEventListener("unhandledrejection", (e) => logQuizError("unhandledrejection", e && e.reason));
+  window.__quizErr = {
+    list: quizErrorLogs, openCount: quizOpenErrorCount,
+    markAllFixed: _errMarkAllFixed, log: logQuizError, flush: flushQuizErrorLogs,
+  };
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", _errBadge);
+  else _errBadge();
+}
