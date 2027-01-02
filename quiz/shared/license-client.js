@@ -347,6 +347,7 @@ class FirebaseBackend {
     if (v.ok || v.reason === "device-limit")
       localStorage.setItem(this._hashKey(), hash); // 記住本裝置，下次自動開
     if (v.ok) v.progress = await this._downloadProgress(hash);
+    this._bindPrompt(v);
     return v;
   }
   // 本機沒有 hash 時（換網域 localStorage 不跟著搬、清快取、換裝置），
@@ -386,10 +387,61 @@ class FirebaseBackend {
     await this.ensureAuth();
     const hash = await this._discoverHash();
     if (hash) {
-      try { return await this._activate(hash); }
+      try { const v = await this._activate(hash); this._bindPrompt(v); return v; }
       catch (e) { logQuizError("license-verify", e); return { ok: false, reason: "no-license" }; }
     }
     return { ok: false, reason: "no-license" };
+  }
+  // 綁 Google 提示（2027-01-02）：匿名解鎖（授權只綁本手機瀏覽器）時
+  // 顯示提示條，點了 Google 登入升級綁帳號（linkWithPopup 保留 uid，
+  // verify 時 _activate 把 email 寫入授權）；已綁帳號不顯示；關閉後
+  // 7 天內不再提示，不綁照常使用、不擋任何功能。
+  _bindPrompt(v) {
+    try {
+      if (typeof document === "undefined" || !document.body) return;
+      const user = this.auth.currentUser;
+      const existing = document.getElementById("quizBindGooglePrompt");
+      if (!v || !v.ok || (user && user.email)) { if (existing) existing.remove(); return; }
+      if (existing) return;
+      const dismissed = Number(localStorage.getItem("quizBindPromptDismissedAt") || 0);
+      if (Date.now() - dismissed < 7 * DAY) return;
+      const bar = document.createElement("div");
+      bar.id = "quizBindGooglePrompt";
+      bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9998;background:#281A14;color:#FFF7EC;border-radius:16px;padding:14px 16px;box-shadow:0 8px 32px rgba(0,0,0,.45);font-size:15px;line-height:1.55;display:flex;gap:10px;align-items:center";
+      const text = document.createElement("div");
+      text.style.cssText = "flex:1";
+      text.textContent = "目前只綁這支手機。綁 Google，換手機登入自動找回解鎖。";
+      const btn = document.createElement("button");
+      btn.textContent = "綁 Google";
+      btn.style.cssText = "border:0;border-radius:12px;padding:12px 16px;background:#FF7453;color:#fff;font-weight:700;font-size:15px;white-space:nowrap";
+      const close = document.createElement("button");
+      close.textContent = "✕";
+      close.setAttribute("aria-label", "關閉提示");
+      close.style.cssText = "border:0;background:transparent;color:#FFF7EC;font-size:16px;padding:8px";
+      close.onclick = () => {
+        localStorage.setItem("quizBindPromptDismissedAt", String(Date.now()));
+        bar.remove();
+      };
+      btn.onclick = async () => {
+        btn.disabled = true; btn.textContent = "登入中…";
+        try {
+          const r = await this.signInGoogle();
+          if (r && r.ok && this.auth.currentUser && this.auth.currentUser.email) {
+            text.textContent = "✅ 已綁 Google，換手機登入自動找回。";
+            btn.remove(); close.remove();
+            setTimeout(() => bar.remove(), 3500);
+          } else {
+            text.textContent = "已登入，但這科授權還沒綁上，請輸入解鎖碼完成綁定。";
+            btn.disabled = false; btn.textContent = "綁 Google";
+          }
+        } catch (e) {
+          text.textContent = (e && e.message) || "登入沒有完成，不綁也能照常使用。";
+          btn.disabled = false; btn.textContent = "綁 Google";
+        }
+      };
+      bar.append(text, btn, close);
+      document.body.appendChild(bar);
+    } catch {}
   }
   async removeDevice(oldDeviceId) {
     await this.ensureAuth();
